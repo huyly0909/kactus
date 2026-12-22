@@ -58,14 +58,6 @@ const StockMarketPage = lazy(() =>
 const StockDetailPage = lazy(() =>
   import('@modules/market/pages/StockDetailPage').then((m) => ({ default: m.StockDetailPage })),
 );
-const FinancePage = lazy(() =>
-  import('@modules/market/pages/FinancePage').then((m) => ({ default: m.FinancePage })),
-);
-const FinanceReportPage = lazy(() =>
-  import('@modules/market/pages/FinanceReportPage').then((m) => ({
-    default: m.FinanceReportPage,
-  })),
-);
 const SettingsPage = lazy(() =>
   import('@modules/settings/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -135,9 +127,8 @@ function AppRoutes() {
         <Route path="market/sync" element={<Navigate to="/scheduler/queue" replace />} />
         <Route path="market/stocks" element={<StockMarketPage />} />
         <Route path="market/stocks/:symbol" element={<StockDetailPage />} />
-        <Route path="market/finance" element={<FinancePage />} />
-        {/* POC — the finance pivot rebuilt on the ReportView primitive. */}
-        <Route path="market/finance-report" element={<FinanceReportPage />} />
+        {/* Finance reports left with vnstock (DNSE serves prices only). Old link redirects. */}
+        <Route path="market/finance" element={<Navigate to="/market/stocks" replace />} />
         {/* Scheduler (superuser): recurring cron jobs + the shared sync queue. */}
         <Route path="scheduler" element={<Navigate to="/scheduler/jobs" replace />} />
         <Route path="scheduler/:tab" element={<SchedulerPage />} />

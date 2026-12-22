@@ -40,11 +40,9 @@ from kactus_gold.schema import (
     GoldPriceSchema,
 )
 from kactus_stock_vn.schema import (
-    FinanceReportSchema,
     OHLCVSchema,
     StockDetailSchema,
     StockListingSchema,
-    StockNewsSchema,
     StockQuoteSchema,
 )
 
@@ -63,8 +61,6 @@ class FakeDataPlane:
         self.quotes: list[StockQuoteSchema] = []
         self.detail: StockDetailSchema | None = None
         self.ohlcv: list[OHLCVSchema] = []
-        self.news: list[StockNewsSchema] = []
-        self.finance: list[FinanceReportSchema] = []
         #: (asset_type, kind) -> rows
         self.asset_rows: dict[tuple[str, str], list[MarketRowSchema]] = {}
         self.calls: list[tuple[str, dict]] = []
@@ -153,23 +149,6 @@ class FakeDataPlane:
             )
             return fake.ohlcv
 
-        @router.get("/market/stocks/{symbol}/news")
-        async def news(symbol: str, limit: int = 20):
-            fake.calls.append(("news", {"symbol": symbol, "limit": limit}))
-            return fake.news
-
-        @router.get("/market/stocks/{symbol}/finance")
-        async def finance(
-            symbol: str,
-            report_type: str = "income_statement",
-            period: str | None = None,
-            limit: int = 20,
-        ):
-            fake.calls.append(
-                ("finance", {"symbol": symbol, "report_type": report_type})
-            )
-            return fake.finance
-
         @router.get("/assets/{asset_type}/{kind}")
         async def assets(
             asset_type: str, kind: str, code: list[str] = Query(default=[])
@@ -194,7 +173,7 @@ class FakeDataPlane:
             fake.calls.append(("status", {}))
             return CrawlStatusSchema(
                 scheduler_running=True,
-                vnstock_tier="guest",
+                dnse_configured=True,
                 jobs=[CrawlJobSchema(id="crawl_quotes", next_run_time=None)],
             )
 

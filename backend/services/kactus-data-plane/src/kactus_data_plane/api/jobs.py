@@ -20,7 +20,6 @@ from kactus_common.portfolio.schema import (
     CrawlTriggerResponse,
 )
 from kactus_common.router import KactusAPIRouter
-from kactus_data.sources.stock.auth import _safe_tier_name
 from kactus_data_plane.runtime import get_runtime
 from kactus_data_plane.security import require_service_token
 
@@ -95,8 +94,9 @@ def _cron_fields(trigger: object) -> dict[str, str] | None:
 
 @router.get("/scheduler/status")
 async def scheduler_status() -> CrawlStatusSchema:
-    """Scheduler + vnstock tier snapshot, for the control plane's admin view."""
-    scheduler = get_runtime().scheduler
+    """Scheduler + DNSE key snapshot, for the control plane's admin view."""
+    runtime = get_runtime()
+    scheduler = runtime.scheduler
     jobs: list[CrawlJobSchema] = []
     running = False
     if scheduler is not None:
@@ -120,5 +120,7 @@ async def scheduler_status() -> CrawlStatusSchema:
                 )
             )
     return CrawlStatusSchema(
-        scheduler_running=running, vnstock_tier=_safe_tier_name(), jobs=jobs
+        scheduler_running=running,
+        dnse_configured=runtime.dnse is not None and runtime.dnse.configured,
+        jobs=jobs,
     )

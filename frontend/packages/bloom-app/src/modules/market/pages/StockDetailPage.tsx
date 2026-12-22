@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,13 +13,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useFormatDateTime } from '@/hooks/useFormatDateTime';
-import { useOHLCV, useStock, useStockNews } from '@/hooks/useMarketQuery';
+import { useOHLCV, useStock } from '@/hooks/useMarketQuery';
 import { fmt, fmtChange, fmtCompact, toneOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PriceChart } from '@modules/market/components/PriceChart';
 import type { OHLCVInterval } from '@/types/market';
 
-const INTERVALS: OHLCVInterval[] = ['1D', '1W', '1M'];
+/** The intervals the DNSE crawl stores — anything else would read as empty. */
+const INTERVALS: OHLCVInterval[] = ['1D', '1W'];
 
 interface StatProps {
   label: string;
@@ -37,7 +37,7 @@ function Stat({ label, value, className }: StatProps) {
   );
 }
 
-/** One symbol — company profile, latest quote, price history and news. */
+/** One symbol — latest quote and price history. */
 export function StockDetailPage() {
   const { t } = useTranslation();
   const { symbol = '' } = useParams<{ symbol: string }>();
@@ -46,7 +46,6 @@ export function StockDetailPage() {
 
   const { data: detail, isLoading, isError } = useStock(symbol);
   const { data: candles, isLoading: candlesLoading } = useOHLCV(symbol, { interval, limit: 180 });
-  const { data: news } = useStockNews(symbol);
 
   if (isLoading) {
     return (
@@ -72,7 +71,6 @@ export function StockDetailPage() {
   }
 
   const quote = detail.quote;
-  const company = detail.company;
 
   return (
     <div className="p-6 md:p-8">
@@ -85,11 +83,7 @@ export function StockDetailPage() {
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{detail.symbol}</h1>
-        {company?.exchange && <Badge variant="secondary">{company.exchange}</Badge>}
-        {company?.industry && <Badge variant="outline">{company.industry}</Badge>}
-        <span className="text-sm text-muted-foreground">
-          {company?.company_name ?? detail.organ_name ?? ''}
-        </span>
+        <span className="text-sm text-muted-foreground">{detail.organ_name ?? ''}</span>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -122,73 +116,27 @@ export function StockDetailPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t('market.stock.quote')}</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-4">
-              <Stat label={t('market.stock.price')} value={fmt(quote?.match_price)} />
-              <Stat
-                label={t('market.stock.change')}
-                value={fmtChange(quote?.change, quote?.change_pct)}
-                className={toneOf(quote?.change)}
-              />
-              <Stat label={t('market.stock.ref')} value={fmt(quote?.ref_price)} />
-              <Stat
-                label={t('market.stock.volume')}
-                value={fmtCompact(quote?.accumulated_volume)}
-              />
-              <Stat label={t('market.stock.ceiling')} value={fmt(quote?.ceiling)} />
-              <Stat label={t('market.stock.floor')} value={fmt(quote?.floor)} />
-              <div className="col-span-2 text-xs text-muted-foreground">
-                {t('market.updated_at')}: {fmtDateTime(quote?.crawled_at)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t('market.stock.profile')}</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-4">
-              <Stat label={t('market.stock.market_cap')} value={fmtCompact(company?.market_cap)} />
-              <Stat
-                label={t('market.stock.shares')}
-                value={fmtCompact(company?.outstanding_shares)}
-              />
-            </CardContent>
-          </Card>
-        </div>
+        <Card className="self-start">
+          <CardHeader>
+            <CardTitle className="text-base">{t('market.stock.quote')}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-4">
+            <Stat label={t('market.stock.price')} value={fmt(quote?.match_price)} />
+            <Stat
+              label={t('market.stock.change')}
+              value={fmtChange(quote?.change, quote?.change_pct)}
+              className={toneOf(quote?.change)}
+            />
+            <Stat label={t('market.stock.ref')} value={fmt(quote?.ref_price)} />
+            <Stat label={t('market.stock.volume')} value={fmtCompact(quote?.accumulated_volume)} />
+            <Stat label={t('market.stock.ceiling')} value={fmt(quote?.ceiling)} />
+            <Stat label={t('market.stock.floor')} value={fmt(quote?.floor)} />
+            <div className="col-span-2 text-xs text-muted-foreground">
+              {t('market.updated_at')}: {fmtDateTime(quote?.crawled_at)}
+            </div>
+          </CardContent>
+        </Card>
       </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="text-base">{t('market.stock.news')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1">
-          {(news?.length ?? 0) === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {t('market.stock.no_news')}
-            </p>
-          )}
-          {news?.map((n) => (
-            <a
-              key={`${n.news_id}-${n.published_at}`}
-              href={n.url ?? '#'}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-between gap-4 rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent"
-            >
-              <span className="truncate">{n.title ?? '—'}</span>
-              <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                {n.published_at ?? ''}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </span>
-            </a>
-          ))}
-        </CardContent>
-      </Card>
     </div>
   );
 }

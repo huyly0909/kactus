@@ -80,6 +80,6 @@ EXPOSE 17602
 
 # ONE WORKER, permanently. This process holds the only read-write DuckDB handle
 # in the deployment and runs the crawl scheduler; a second would mean an
-# IOException on the lock file and a doubled vnstock rate-limit spend. There is
+# IOException on the lock file and a doubled DNSE quota spend. There is
 # no `--workers` option on `manage.py data-plane` either, for the same reason.
 CMD ["uvicorn", "kactus_data_plane.app:app", "--host", "0.0.0.0", "--port", "17602", "--workers", "1"]

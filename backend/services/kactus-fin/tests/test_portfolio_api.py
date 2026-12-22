@@ -316,36 +316,29 @@ async def test_sse_handler_bridges_event_to_broker(app):
 
 
 @pytest.mark.asyncio
-async def test_news_and_asset_detail_reads(client, db, data_plane):
-    pid = await _make_portfolio(client, db, "FPT")
-    data_plane.asset_rows[("STOCK", "news")] = [
-        MarketRowSchema(
-            symbol="FPT",
-            data={
-                "symbol": "FPT",
-                "news_id": "FPT-1",
-                "title": "Báo cáo quý",
-                "published_at": "2026-06-17",
-                "url": "u",
-            },
-        )
-    ]
-    data_plane.asset_rows[("STOCK", "events")] = [
-        MarketRowSchema(symbol="FPT", data={"title": "ĐHCĐ"})
+async def test_asset_detail_reads(client, data_plane):
+    data_plane.asset_rows[("STOCK", "quotes")] = [
+        MarketRowSchema(symbol="FPT", data={"symbol": "FPT", "match_price": "57100"})
     ]
 
-    news = (await client.get(f"/api/portfolios/{pid}/news")).json()["data"]
-    assert news and news[0]["symbol"] == "FPT"
-
-    detail = (await client.get("/api/assets/STOCK/FPT/events")).json()["data"]
+    detail = (await client.get("/api/assets/STOCK/FPT/quotes")).json()["data"]
     assert detail and detail[0]["symbol"] == "FPT"
-    assert detail[0]["data"]["title"] == "ĐHCĐ"
+    assert detail[0]["data"]["match_price"] == "57100"
 
 
 @pytest.mark.asyncio
 async def test_asset_detail_upper_cases_the_code(client, data_plane):
-    await client.get("/api/assets/STOCK/fpt/events")
+    await client.get("/api/assets/STOCK/fpt/quotes")
     assert data_plane.last("assets")["code"] == ["FPT"]
+
+
+@pytest.mark.asyncio
+async def test_retired_kinds_are_rejected_at_the_edge(client, data_plane):
+    """``news`` / ``events`` left with vnstock — a 422, never a data-plane call."""
+    for kind in ("news", "events"):
+        resp = await client.get(f"/api/assets/STOCK/FPT/{kind}")
+        assert resp.status_code == 422
+    assert not [c for c, _ in data_plane.calls if c == "assets"]
 
 
 @pytest.mark.asyncio

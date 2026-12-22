@@ -154,13 +154,13 @@ async def test_stock_search_by_symbol_and_name(client):
 
 
 @pytest.mark.asyncio
-async def test_stock_detail_merges_company_and_quote(client):
+async def test_stock_detail_merges_listing_and_quote(client):
     resp = await client.get("/internal/market/stocks/fpt")
     assert resp.status_code == 200
     data = resp.json()["data"]
     assert data["symbol"] == "FPT"
     assert data["organ_name"] == "FPT Corp"
-    assert data["company"]["industry"] == "Technology"
+    assert "company" not in data
     # change/change_pct derived from match vs ref
     assert float(data["quote"]["change"]) == pytest.approx(10.0)
     assert float(data["quote"]["change_pct"]) == pytest.approx(10.0)
@@ -240,33 +240,6 @@ async def test_ohlcv_date_range_and_unknown_interval(client):
         "/internal/market/stocks/FPT/ohlcv", params={"interval": "3Y"}
     )
     assert bad.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_news(client):
-    resp = await client.get("/internal/market/stocks/FPT/news")
-    rows = resp.json()["data"]
-    assert len(rows) == 1
-    assert rows[0]["url"] == "https://example.test/n1"
-
-
-@pytest.mark.asyncio
-async def test_finance_reports_newest_first(client):
-    resp = await client.get(
-        "/internal/market/stocks/FPT/finance",
-        params={"report_type": "income_statement", "period": "quarter"},
-    )
-    assert resp.status_code == 200
-    rows = resp.json()["data"]
-    assert [r["year"] for r in rows] == ["2026", "2025"]
-    # data_json is exploded back into a dict
-    assert rows[0]["data"]["revenue"] == 2026 * 1000
-
-    # a report type with no crawled rows is empty, not an error
-    empty = await client.get(
-        "/internal/market/stocks/FPT/finance", params={"report_type": "cash_flow"}
-    )
-    assert empty.json()["data"] == []
 
 
 @pytest.mark.asyncio

@@ -24,8 +24,6 @@ def crawled(app):
 
     provider = get_runtime().providers[AssetType.STOCK]
     provider.crawl(CrawlKind.QUOTES, ["FPT"])
-    provider.crawl(CrawlKind.NEWS, ["FPT"])
-    provider.crawl(CrawlKind.EVENTS, ["FPT"])
     return provider
 
 
@@ -85,7 +83,9 @@ async def test_read_quotes(client, crawled):
     rows = resp.json()["data"]
     assert len(rows) == 1
     assert rows[0]["symbol"] == "FPT"
-    assert rows[0]["data"]["match_price"] == "25.5"
+    # DNSE quotes thousands of VND; the source stores absolute VND.
+    assert rows[0]["data"]["match_price"] == "25500"
+    assert rows[0]["data"]["source"] == "DNSE"
 
 
 @pytest.mark.asyncio
@@ -113,14 +113,6 @@ async def test_raw_json_never_crosses_the_wire(client, crawled):
 
 
 @pytest.mark.asyncio
-async def test_events_carry_their_own_columns(client, crawled):
-    rows = (
-        await client.get("/internal/assets/STOCK/events", params={"code": "FPT"})
-    ).json()["data"]
-    assert rows and rows[0]["data"]["title"] == "ĐHCĐ"
-
-
-@pytest.mark.asyncio
 async def test_unsupported_asset_type_is_empty_not_an_error(client, crawled):
     """GOLD has no provider in this fixture; the control plane asks anyway.
 
@@ -134,18 +126,22 @@ async def test_unsupported_asset_type_is_empty_not_an_error(client, crawled):
 
 
 @pytest.mark.asyncio
-async def test_unsupported_kind_is_empty(client, crawled):
-    """``foreign_trade`` is a real kind the STOCK provider does not produce.
+async def test_unread_kind_is_empty(client, crawled):
+    """``ohlcv`` is crawled for STOCK but not served through this seam.
 
-    vnstock 4.x serves stocks via VCI, which has no foreign-flow endpoint, so
-    the enum member is dormant rather than removed. Asking for it must read as
-    "no data", the same as any other gap.
+    Candles are paged by ``/internal/market/stocks/{symbol}/ohlcv``; asking the
+    provider for them must read as "no data", the same as any other gap.
     """
-    resp = await client.get(
-        "/internal/assets/STOCK/foreign_trade", params={"code": "FPT"}
-    )
+    resp = await client.get("/internal/assets/STOCK/ohlcv", params={"code": "FPT"})
     assert resp.status_code == 200
     assert resp.json()["data"] == []
+
+
+@pytest.mark.asyncio
+async def test_retired_kind_is_rejected(client):
+    """News/events/ratios were retired with the old source; they are not kinds."""
+    resp = await client.get("/internal/assets/STOCK/news", params={"code": "FPT"})
+    assert resp.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -187,7 +183,7 @@ def test_jsonable_does_not_truth_test_array_cells():
     """``pd.isna`` returns an *array* here and raises when tested for truth.
 
     The provider tables are DataFrame-shaped, so a list-valued cell (tags, a
-    multi-value column added by a future vnstock version) is one schema change
+    multi-value column added by a future source) is one schema change
     away — and it would 500 every asset read, not just its own row.
     """
     value = [1.0, float("nan")]

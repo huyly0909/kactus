@@ -16,7 +16,7 @@ Architecture::
 
     BaseKactusSettings          ← app_env, debug, log_level
       └── CommonSettings        ← database_url, db_path, encryption_key
-          ├── DataSettings      ← data_source (kactus-data)
+          ├── DataSettings      ← dnse_api_key/secret (kactus-data)
           │   └── fin Settings  ← host, port, … (loads .env)
           └── gw Settings       ← host, port, … (loads .env)
 """

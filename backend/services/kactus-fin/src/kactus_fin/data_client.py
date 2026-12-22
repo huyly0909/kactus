@@ -33,17 +33,10 @@ from kactus_gold.schema import (
     GoldPriceSchema,
 )
 from kactus_stock_vn.schema import (
-    FinanceReportSchema,
-    FundamentalRadarSchema,
     OHLCVSchema,
-    StockDailyListSchema,
     StockDetailSchema,
-    StockEventSchema,
     StockListingSchema,
-    StockNewsSchema,
-    StockOverviewSchema,
     StockQuoteSchema,
-    TechnicalGaugeSchema,
 )
 from loguru import logger
 
@@ -242,52 +235,6 @@ async def list_ohlcv(
         ),
     )
     return [OHLCVSchema.model_validate(r) for r in rows]
-
-
-async def list_news(symbol: str, *, limit: int = 20) -> list[StockNewsSchema]:
-    rows = await _get(f"/internal/market/stocks/{symbol}/news", {"limit": limit})
-    return [StockNewsSchema.model_validate(r) for r in rows]
-
-
-async def list_finance(
-    symbol: str,
-    *,
-    report_type: str,
-    period: str | None = None,
-    limit: int = 20,
-) -> list[FinanceReportSchema]:
-    rows = await _get(
-        f"/internal/market/stocks/{symbol}/finance",
-        _clean({"report_type": report_type, "period": period, "limit": limit}),
-    )
-    return [FinanceReportSchema.model_validate(r) for r in rows]
-
-
-async def get_stock_overview(symbol: str) -> StockOverviewSchema | None:
-    row = await _get(f"/internal/market/stocks/{symbol}/overview")
-    return StockOverviewSchema.model_validate(row) if row else None
-
-
-async def list_events(symbol: str, *, limit: int = 20) -> list[StockEventSchema]:
-    rows = await _get(f"/internal/market/stocks/{symbol}/events", {"limit": limit})
-    return [StockEventSchema.model_validate(r) for r in rows]
-
-
-async def list_daily(symbol: str, *, limit: int = 20) -> StockDailyListSchema:
-    row = await _get(f"/internal/market/stocks/{symbol}/daily", {"limit": limit})
-    return StockDailyListSchema.model_validate(row)
-
-
-async def get_technical(symbol: str, *, interval: str = "1D") -> TechnicalGaugeSchema:
-    row = await _get(
-        f"/internal/market/stocks/{symbol}/technical", {"interval": interval}
-    )
-    return TechnicalGaugeSchema.model_validate(row)
-
-
-async def get_fundamental(symbol: str) -> FundamentalRadarSchema:
-    row = await _get(f"/internal/market/stocks/{symbol}/fundamental")
-    return FundamentalRadarSchema.model_validate(row)
 
 
 # --------------------------------------------------------------------------- #

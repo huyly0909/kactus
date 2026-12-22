@@ -1,11 +1,11 @@
-/** Market (gold / stock / finance) read models served from the OLAP store.
+/** Market (gold / stock) read models served from the OLAP store.
  *
  * Numeric values arrive as strings: the backend serialises FancyInt/FancyFloat
  * to strings in JSON to avoid JS precision loss. */
 
-export type ReportType = 'income_statement' | 'balance_sheet' | 'cash_flow' | 'ratio';
-export type ReportPeriod = 'year' | 'quarter';
-export type OHLCVInterval = '1m' | '5m' | '15m' | '30m' | '1H' | '1D' | '1W' | '1M';
+/** Candle intervals the backend accepts (`kactus_stock_vn.OHLCVInterval`).
+ *  Only `1D` and `1W` are crawled from DNSE today; the rest read as empty. */
+export type OHLCVInterval = '1m' | '5m' | '15m' | '30m' | '1H' | '1D' | '1W';
 
 /** Price unit markers emitted by the gold board (`kactus_data` portfolio_tables). */
 export const UNIT_VND_PER_LUONG = 'VND/luong';
@@ -102,22 +102,9 @@ export interface StockQuote {
   crawled_at?: string | null;
 }
 
-export interface Company {
-  symbol: string;
-  company_name?: string | null;
-  short_name?: string | null;
-  industry?: string | null;
-  exchange?: string | null;
-  market_cap?: string | null;
-  outstanding_shares?: string | null;
-  source?: string | null;
-  synced_at?: string | null;
-}
-
 export interface StockDetail {
   symbol: string;
   organ_name?: string | null;
-  company?: Company | null;
   quote?: StockQuote | null;
 }
 
@@ -132,25 +119,4 @@ export interface OHLCV {
   close?: string | null;
   volume?: string | null;
   source?: string | null;
-}
-
-export interface StockNews {
-  symbol: string;
-  news_id?: string | null;
-  title?: string | null;
-  published_at?: string | null;
-  url?: string | null;
-  source?: string | null;
-}
-
-export interface FinanceReport {
-  symbol: string;
-  report_type: ReportType;
-  period: ReportPeriod;
-  year: string;
-  quarter?: string | null;
-  /** Full source row — vnstock's columns differ per report type and source. */
-  data: Record<string, unknown>;
-  source?: string | null;
-  synced_at?: string | null;
 }

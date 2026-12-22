@@ -7,15 +7,17 @@ it holds none, and a test there could not seed one without re-introducing the
 dependency the whole phase exists to remove.
 
 ``ASGITransport`` does not run lifespan, so the fixtures publish the runtime
-directly instead of going through ``build_runtime`` (which would authenticate
-against vnstock and start a scheduler).
+directly instead of going through ``build_runtime`` (which would build a real
+DNSE client and start a scheduler). The STOCK provider here talks to a
+``DnseClient`` over ``httpx.MockTransport``, so the signing, parsing and unit
+scaling run for real and only the network is fake.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 
+import httpx
 import pandas as pd
 import pytest
 import pytest_asyncio
@@ -25,63 +27,71 @@ from kactus_common.database.oltp.models import Base
 from kactus_common.database.oltp.session import DatabaseSessionManager
 from kactus_common.portfolio.const import AssetType
 from kactus_data.portfolio.provider import StockAssetProvider
-from kactus_data.sources.company.tables import COMPANY_TABLE
-from kactus_data.sources.finance.tables import FINANCE_TABLE
 from kactus_data.sources.gold.history_tables import GOLD_PRICE_HISTORY_TABLE
 from kactus_data.sources.gold.portfolio_tables import GOLD_PRICE_BOARD_TABLE
-from kactus_data.sources.stock.market import StockMarketSource
-from kactus_data.sources.stock.portfolio_tables import (
-    STOCK_NEWS_TABLE,
-    STOCK_PRICE_BOARD_TABLE,
-)
+from kactus_data.sources.stock.dnse import DnseStockSource
+from kactus_data.sources.stock.portfolio_tables import STOCK_PRICE_BOARD_TABLE
 from kactus_data.sources.stock.tables import STOCK_LISTING_TABLE, STOCK_OHLCV_TABLE
 from kactus_data.storage.duckdb import DuckDBStorage
 from kactus_data.util.time import to_event_dt
+from kactus_stock_vn.dnse import DnseClient
 
 TEST_DB_URL = "sqlite+aiosqlite://"
 SERVICE_TOKEN = "test-service-token"
 
 
-class FakeMarket(StockMarketSource):
-    """A StockMarketSource that answers from memory instead of vnstock."""
+def _fake_dnse(request: httpx.Request) -> httpx.Response:
+    """Answer DNSE's four market-data routes from memory.
 
-    def _raw_price_board(self, codes):
-        return pd.DataFrame(
-            [
+    Prices are in DNSE's unit (thousands of VND); the source scales them, so
+    ``25.5`` here is stored as ``25500``.
+    """
+    parts = request.url.path.strip("/").split("/")
+    if parts[:1] == ["price"] and parts[-1] == "secdef":
+        return httpx.Response(
+            200,
+            json=[
                 {
-                    "symbol": c,
-                    "match_price": 25.5,
-                    "ref_price": 25.0,
-                    "ceiling": 26.0,
-                    "floor": 24.0,
-                    "accumulated_volume": 500,
+                    "symbol": parts[1],
+                    "boardId": "G1",
+                    "basicPrice": 25.0,
+                    "ceilingPrice": 26.0,
+                    "floorPrice": 24.0,
                 }
-                for c in codes
-            ]
+            ],
         )
-
-    def _raw_news(self, code):
-        return pd.DataFrame(
-            [
-                {
-                    "id": f"{code}-1",
-                    "title": "Báo cáo quý",
-                    "public_date": "2026-06-17",
-                    "url": "u",
-                }
-            ]
+    if parts[-2:] == ["trades", "latest"]:
+        return httpx.Response(
+            200,
+            json={
+                "trades": [{"symbol": parts[1], "boardId": "G1", "matchPrice": 25.5}]
+            },
         )
-
-    def _raw_events(self, code):
-        return pd.DataFrame(
-            [{"id": f"{code}-e", "event_title": "ĐHCĐ", "event_date": "2026-06-17"}]
+    if parts == ["market", "instruments"]:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "symbol": "FPT",
+                        "marketId": "STO",
+                        "securityGroupId": "ST",
+                        "name": "FPT Corp",
+                        "indexName": ["VN30"],
+                    }
+                ],
+                "total": 1,
+            },
         )
+    if parts == ["price", "ohlc"]:
+        return httpx.Response(200, json={"t": [], "nextTime": 0})
+    return httpx.Response(404, json={"message": "not found"})
 
-    def _raw_all_symbols(self):
-        return pd.DataFrame([{"symbol": "FPT", "organ_name": "FPT Corp"}])
 
-    def _raw_group(self, group):
-        return ["FPT"]
+def fake_dnse_source() -> DnseStockSource:
+    return DnseStockSource(
+        DnseClient("key", "secret", transport=httpx.MockTransport(_fake_dnse))
+    )
 
 
 def _gold_history_frame(now: datetime) -> pd.DataFrame:
@@ -240,34 +250,15 @@ def storage(tmp_path) -> DuckDBStorage:
                 {
                     "symbol": "FPT",
                     "organ_name": "FPT Corp",
-                    "source": "KBS",
+                    "source": "DNSE",
                     "synced_at": now,
                 },
                 {
                     "symbol": "VNM",
                     "organ_name": "Vinamilk",
-                    "source": "KBS",
+                    "source": "DNSE",
                     "synced_at": now,
                 },
-            ]
-        ),
-    )
-    store.store(
-        COMPANY_TABLE,
-        pd.DataFrame(
-            [
-                {
-                    "symbol": "FPT",
-                    "company_name": "FPT Corporation",
-                    "short_name": "FPT",
-                    "industry": "Technology",
-                    "exchange": "HOSE",
-                    "market_cap": 1.0e14,
-                    "outstanding_shares": 1.4e9,
-                    "overview_json": "{}",
-                    "source": "KBS",
-                    "synced_at": now,
-                }
             ]
         ),
     )
@@ -282,7 +273,7 @@ def storage(tmp_path) -> DuckDBStorage:
                     "ceiling": 107.0,
                     "floor": 93.0,
                     "accumulated_volume": 1_000_000.0,
-                    "source": "KBS",
+                    "source": "DNSE",
                     "crawled_at": now,
                     "raw_json": "{}",
                 }
@@ -302,46 +293,10 @@ def storage(tmp_path) -> DuckDBStorage:
                     "low": 99.0 + day,
                     "close": 101.0 + day,
                     "volume": 1000.0 * day,
-                    "source": "KBS",
+                    "source": "DNSE",
                     "event_dt": to_event_dt(datetime(2026, 7, day, 15, 0)),
                 }
                 for day in (20, 21, 22)
-            ]
-        ),
-    )
-    store.store(
-        STOCK_NEWS_TABLE,
-        pd.DataFrame(
-            [
-                {
-                    "symbol": "FPT",
-                    "news_id": "n1",
-                    "title": "FPT ký hợp đồng mới",
-                    "published_at": "2026-07-23",
-                    "url": "https://example.test/n1",
-                    "source": "KBS",
-                    "crawled_at": now,
-                    "raw_json": "{}",
-                    "event_dt": to_event_dt("2026-07-23"),
-                }
-            ]
-        ),
-    )
-    store.store(
-        FINANCE_TABLE,
-        pd.DataFrame(
-            [
-                {
-                    "symbol": "FPT",
-                    "period": "quarter",
-                    "year": year,
-                    "quarter": 2,
-                    "report_type": "income_statement",
-                    "data_json": json.dumps({"revenue": 1000 * year}),
-                    "source": "KBS",
-                    "synced_at": now,
-                }
-                for year in (2025, 2026)
             ]
         ),
     )
@@ -365,9 +320,7 @@ async def app(db, storage, tmp_path):
     )
     session_mod._db = db
 
-    providers = {
-        AssetType.STOCK: StockAssetProvider(storage, FakeMarket(), FakeMarket())
-    }
+    providers = {AssetType.STOCK: StockAssetProvider(storage, fake_dnse_source())}
     set_runtime(
         DataRuntime(
             db=db,

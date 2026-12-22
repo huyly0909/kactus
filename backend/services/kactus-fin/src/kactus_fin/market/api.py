@@ -1,4 +1,4 @@
-"""Market API — read-only access to the crawled gold / stock / finance data.
+"""Market API — read-only access to the crawled gold and stock price data.
 
 The rows come from DuckDB, but not from this process: the data plane owns that
 file and serves it over ``/internal/market/*``. Reads are session-authenticated
@@ -23,30 +23,12 @@ from kactus_gold.schema import (
     GoldPriceSchema,
     GoldScheduleSchema,
 )
-from kactus_stock_vn.const import (
-    DEFAULT_DAILY_LIMIT,
-    DEFAULT_EVENTS_LIMIT,
-    DEFAULT_FINANCE_LIMIT,
-    DEFAULT_LIST_LIMIT,
-    DEFAULT_NEWS_LIMIT,
-    DEFAULT_OHLCV_LIMIT,
-    OHLCVInterval,
-    ReportPeriod,
-    ReportType,
-    TechnicalInterval,
-)
+from kactus_stock_vn.const import DEFAULT_LIST_LIMIT, DEFAULT_OHLCV_LIMIT, OHLCVInterval
 from kactus_stock_vn.schema import (
-    FinanceReportSchema,
-    FundamentalRadarSchema,
     OHLCVSchema,
-    StockDailyListSchema,
     StockDetailSchema,
-    StockEventSchema,
     StockListingSchema,
-    StockNewsSchema,
-    StockOverviewSchema,
     StockQuoteSchema,
-    TechnicalGaugeSchema,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -138,7 +120,7 @@ async def list_stock_quotes(
 
 @router.get("/stocks/{symbol}")
 async def get_stock(symbol: str) -> StockDetailSchema:
-    """Symbol overview — catalogue entry, company profile and latest quote."""
+    """Symbol overview — catalogue entry and latest quote."""
     detail = await data_client.get_stock(symbol)
     if detail is None:
         raise NotFoundError(f"No market data for symbol '{symbol.upper()}'")
@@ -157,85 +139,3 @@ async def list_ohlcv(
     return await data_client.list_ohlcv(
         symbol, interval=str(interval), start=start, end=end, limit=limit
     )
-
-
-@router.get("/stocks/{symbol}/news")
-async def list_stock_news(
-    symbol: str,
-    limit: int = DEFAULT_NEWS_LIMIT,
-) -> list[StockNewsSchema]:
-    """Recent news for a symbol."""
-    return await data_client.list_news(symbol, limit=limit)
-
-
-# --------------------------------------------------------------------------- #
-# Finance
-# --------------------------------------------------------------------------- #
-@router.get("/stocks/{symbol}/finance")
-async def list_finance_reports(
-    symbol: str,
-    report_type: ReportType = ReportType.INCOME_STATEMENT,
-    period: ReportPeriod | None = None,
-    limit: int = DEFAULT_FINANCE_LIMIT,
-) -> list[FinanceReportSchema]:
-    """Financial reports for a symbol, newest period first."""
-    return await data_client.list_finance(
-        symbol,
-        report_type=str(report_type),
-        period=str(period) if period is not None else None,
-        limit=limit,
-    )
-
-
-# --------------------------------------------------------------------------- #
-# Stock detail — the panels behind the symbol page.
-# --------------------------------------------------------------------------- #
-@router.get("/stocks/{symbol}/overview")
-async def get_stock_overview(symbol: str) -> StockOverviewSchema:
-    """Header + sidebar for the detail page.
-
-    One endpoint rather than four: the sidebar mixes the price board, company
-    profile, candle history and statements, and splitting it would make the
-    page's slowest read its total latency.
-    """
-    overview = await data_client.get_stock_overview(symbol)
-    if overview is None:
-        raise NotFoundError(f"No market data for symbol '{symbol.upper()}'")
-    return overview
-
-
-@router.get("/stocks/{symbol}/events")
-async def list_stock_events(
-    symbol: str,
-    limit: int = DEFAULT_EVENTS_LIMIT,
-) -> list[StockEventSchema]:
-    """Corporate events — dividends, record dates, insider deals."""
-    return await data_client.list_events(symbol, limit=limit)
-
-
-@router.get("/stocks/{symbol}/daily")
-async def list_stock_daily(
-    symbol: str,
-    limit: int = DEFAULT_DAILY_LIMIT,
-) -> StockDailyListSchema:
-    """Per-session trading table with foreign flow, newest session first.
-
-    Foreign-flow columns are NULL before ``snapshot_from``: they are captured
-    from the live board each session and cannot be backfilled.
-    """
-    return await data_client.list_daily(symbol, limit=limit)
-
-
-@router.get("/stocks/{symbol}/technical")
-async def get_stock_technical(
-    symbol: str,
-    interval: TechnicalInterval = TechnicalInterval.D1,
-) -> TechnicalGaugeSchema:
-    """Indicator consensus computed from stored candles (derived, not sourced)."""
-    return await data_client.get_technical(symbol, interval=str(interval))
-
-
-@router.get("/stocks/{symbol}/fundamental")
-async def get_stock_fundamental(symbol: str) -> FundamentalRadarSchema:
-    """Five-axis fundamental score, percentile-ranked against comparable peers."""
-    return await data_client.get_fundamental(symbol)

@@ -5,14 +5,11 @@ import { describeCadence, tzLabel } from './cadence';
 
 const VN = 'Asia/Ho_Chi_Minh';
 
-/** The six triggers `build_scheduler` actually registers. */
+/** The three triggers `build_scheduler` actually registers. */
 const REAL_CRONS: Record<string, string>[] = [
-  { day_of_week: 'mon-fri', hour: '9-15', minute: '0' },
-  { day_of_week: 'mon-fri', hour: '9-15', minute: '5' },
-  { day_of_week: 'mon-fri', hour: '15', minute: '35' },
-  { day_of_week: 'mon-fri', hour: '15', minute: '40' },
-  { day_of_week: 'mon-fri', hour: '15', minute: '45' },
-  { hour: '8', minute: '30' },
+  { day_of_week: 'mon-fri', hour: '9-15', minute: '0' }, // crawl_quotes
+  { day_of_week: 'mon-fri', hour: '15', minute: '45' }, // crawl_ohlcv
+  { hour: '8', minute: '30' }, // sync_catalog
 ];
 
 const lookup = (bundle: unknown, path: string): unknown =>
@@ -20,7 +17,7 @@ const lookup = (bundle: unknown, path: string): unknown =>
 
 describe('describeCadence', () => {
   it('reads an hourly window as a range, keeping the offset minute', () => {
-    // crawl_news: mon-fri, 09:00–15:00, at :05 past each hour.
+    // mon-fri, 09:00–15:00, at :05 past each hour (any offset minute is kept).
     expect(describeCadence({ day_of_week: 'mon-fri', hour: '9-15', minute: '5' }, VN)).toEqual({
       key: 'scheduler.cadence.hourly_range_days',
       values: { days: 'mon-fri', from: '09:00', to: '15:00', minute: '05', tz: 'GMT+7' },

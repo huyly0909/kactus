@@ -5,7 +5,7 @@ Every crawl (cron scheduler, admin run-now, portfolio refresh) executes as a
 ack (``create_time`` = trigger instant, ``params`` = what, ``created_by`` =
 who), claim = RUNNING, finish = SUCCESS/FAILED with a full reason.
 
-Job types follow ``{asset}_{kind}`` (``stock_news``, ``gold_quotes``) so the
+Job types follow ``{asset}_{kind}`` (``stock_ohlcv``, ``gold_quotes``) so the
 queue UI's family filter (``gold_%`` / ``stock_%``) covers them for free; the
 dedup key is the active-uniqueness marker that replaces the old
 ``CrawlRun.has_inflight`` probe.  This module lives in core because both
@@ -30,9 +30,6 @@ CATALOG_DEDUP_KEY = "catalog:all"
 #: here when a provider lands.
 CRAWL_KIND_ASSET_TYPES: dict[CrawlKind, tuple[AssetType, ...]] = {
     CrawlKind.QUOTES: (AssetType.STOCK, AssetType.GOLD),
-    CrawlKind.NEWS: (AssetType.STOCK,),
-    CrawlKind.RATIOS: (AssetType.STOCK,),
-    CrawlKind.EVENTS: (AssetType.STOCK,),
     CrawlKind.OHLCV: (AssetType.STOCK,),
 }
 

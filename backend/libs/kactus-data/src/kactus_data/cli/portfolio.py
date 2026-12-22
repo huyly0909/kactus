@@ -17,21 +17,20 @@ from kactus_common.portfolio.const import AssetType, CrawlKind
 from kactus_data.config import get_settings
 from kactus_data.jobs.crawl import sync_catalog
 from kactus_data.portfolio.provider import build_providers
-from kactus_data.sources.stock.auth import init_vnstock_auth
+from kactus_data.sources.stock.dnse import build_dnse_client
 from kactus_data.storage.duckdb import DuckDBStorage
 
 cli = AsyncTyper(help="Portfolio crawl & catalog operations")
 
 
 def _bootstrap():
-    """Register settings, authenticate vnstock, build storage + providers."""
+    """Register settings, build storage + providers (DNSE key from settings)."""
     settings = get_settings()
-    init_vnstock_auth()
     storage = DuckDBStorage(settings.db_path)
     providers = build_providers(
         storage,
-        data_source=settings.data_source,
-        mihong_token=getattr(settings, "mihong_xsrf_token", ""),
+        dnse=build_dnse_client(settings),
+        mihong_token=settings.mihong_xsrf_token,
     )
     return get_db(), providers
 
@@ -49,8 +48,8 @@ def sync_catalog_cmd(
 
 @cli.command()
 def crawl(
-    kind: str = typer.Option(
-        "quotes", "--kind", "-k", help="quotes|news|foreign_trade|ratios|events"
+    kind: CrawlKind = typer.Option(
+        CrawlKind.QUOTES, "--kind", "-k", help="quotes | ohlcv (ohlcv is stock-only)"
     ),
     codes: str = typer.Option(
         ..., "--codes", "-c", help="Comma-separated codes, e.g. FPT,VCB"
@@ -67,9 +66,8 @@ def crawl(
         typer.secho("No codes given", fg=typer.colors.RED)
         raise typer.Exit(1)
     provider = providers.get(AssetType(asset_type.upper()))
-    crawl_kind = CrawlKind(kind)
-    if provider is None or crawl_kind not in provider.supported_kinds():
+    if provider is None or kind not in provider.supported_kinds():
         typer.secho(f"No provider crawls {asset_type}:{kind}", fg=typer.colors.RED)
         raise typer.Exit(1)
-    rows = provider.crawl(crawl_kind, code_list)
+    rows = provider.crawl(kind, code_list)
     typer.secho(f"✓ Crawled {rows} rows", fg=typer.colors.GREEN)

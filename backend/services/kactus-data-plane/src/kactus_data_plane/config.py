@@ -4,9 +4,9 @@ Inherits::
 
     BaseKactusSettings → CommonSettings → DataSettings → Settings
 
-The data plane is the branch of the tree that keeps the ETL knobs — data source,
-vnstock key, DuckDB path — which is the point of the split: after it,
-kactus-fin's settings no longer carry any of them.
+The data plane is the branch of the tree that keeps the ETL knobs — DNSE key,
+DuckDB path — which is the point of the split: after it, kactus-fin's settings
+no longer carry any of them.
 
 Loads the same ``KACTUS_`` prefix as kactus-fin so one ``.env`` can serve both
 in a compose stack; ``database_url`` in particular MUST point at the same
@@ -38,7 +38,7 @@ class Settings(DataSettings):
 
     # The crawl scheduler. On by default — running it is this service's job.
     # Turn it off to get a read-only data plane (useful when replaying a crawl
-    # by hand, or to keep a staging copy from competing for the vnstock quota).
+    # by hand, or to keep a staging copy from competing for the DNSE quota).
     enable_portfolio_scheduler: bool = True
 
     model_config = SettingsConfigDict(

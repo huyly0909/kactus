@@ -1,14 +1,13 @@
 """``/internal/assets/*`` — the ``provider.read(kind, codes)`` seam, over HTTP.
 
-One endpoint replaces all three call sites that used to reach into the provider
-registry from kactus-fin (portfolio quotes, portfolio news, asset detail). They
-differ only in how the control plane *projects* the rows afterwards, which is
-presentation and stays there.
+One endpoint serves every call site that reads the provider registry from
+kactus-fin (portfolio quotes, asset detail). They differ only in how the
+control plane *projects* the rows afterwards, which is presentation and stays
+there.
 
 Rows cross the wire as ``MarketRowSchema`` — an opaque dict keyed by the
-dataset's own columns, because the shape varies per kind and per vnstock source
-and pinning it here would mean a schema change every time a source adds a
-column.
+dataset's own columns, because the shape varies per asset type and kind, and
+pinning it here would mean a schema change every time a table gains a column.
 """
 
 from __future__ import annotations

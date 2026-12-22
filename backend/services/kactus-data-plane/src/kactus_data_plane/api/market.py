@@ -1,4 +1,4 @@
-"""``/internal/market/*`` — the seven MarketService reads, over HTTP.
+"""``/internal/market/*`` — the MarketService reads, over HTTP.
 
 A one-to-one mirror of :class:`kactus_data.market.service.MarketService`, on
 purpose: kactus-fin's ``/api/market/*`` endpoints keep their shape and swap a
@@ -24,30 +24,12 @@ from kactus_gold.schema import (
     GoldHistoryPointSchema,
     GoldPriceSchema,
 )
-from kactus_stock_vn.const import (
-    DEFAULT_DAILY_LIMIT,
-    DEFAULT_EVENTS_LIMIT,
-    DEFAULT_FINANCE_LIMIT,
-    DEFAULT_LIST_LIMIT,
-    DEFAULT_NEWS_LIMIT,
-    DEFAULT_OHLCV_LIMIT,
-    OHLCVInterval,
-    ReportPeriod,
-    ReportType,
-    TechnicalInterval,
-)
+from kactus_stock_vn.const import DEFAULT_LIST_LIMIT, DEFAULT_OHLCV_LIMIT, OHLCVInterval
 from kactus_stock_vn.schema import (
-    FinanceReportSchema,
-    FundamentalRadarSchema,
     OHLCVSchema,
-    StockDailyListSchema,
     StockDetailSchema,
-    StockEventSchema,
     StockListingSchema,
-    StockNewsSchema,
-    StockOverviewSchema,
     StockQuoteSchema,
-    TechnicalGaugeSchema,
 )
 
 router = KactusAPIRouter(
@@ -145,70 +127,3 @@ async def list_ohlcv(
         end=end,
         limit=limit,
     )
-
-
-@router.get("/stocks/{symbol}/news")
-async def list_stock_news(
-    symbol: str,
-    limit: int = DEFAULT_NEWS_LIMIT,
-) -> list[StockNewsSchema]:
-    """Recent news for a symbol."""
-    return await MarketService.list_news(get_runtime().storage, symbol, limit=limit)
-
-
-@router.get("/stocks/{symbol}/finance")
-async def list_finance_reports(
-    symbol: str,
-    report_type: ReportType = ReportType.INCOME_STATEMENT,
-    period: ReportPeriod | None = None,
-    limit: int = DEFAULT_FINANCE_LIMIT,
-) -> list[FinanceReportSchema]:
-    """Financial reports for a symbol, newest period first."""
-    return await MarketService.list_finance(
-        get_runtime().storage,
-        symbol,
-        report_type=report_type,
-        period=period,
-        limit=limit,
-    )
-
-
-@router.get("/stocks/{symbol}/overview")
-async def get_stock_overview(symbol: str) -> StockOverviewSchema | None:
-    """Header + sidebar for the detail page, or ``null`` if wholly unknown."""
-    return await MarketService.get_overview(get_runtime().storage, symbol)
-
-
-@router.get("/stocks/{symbol}/events")
-async def list_stock_events(
-    symbol: str,
-    limit: int = DEFAULT_EVENTS_LIMIT,
-) -> list[StockEventSchema]:
-    """Corporate events for a symbol, newest first."""
-    return await MarketService.list_events(get_runtime().storage, symbol, limit=limit)
-
-
-@router.get("/stocks/{symbol}/daily")
-async def list_stock_daily(
-    symbol: str,
-    limit: int = DEFAULT_DAILY_LIMIT,
-) -> StockDailyListSchema:
-    """Per-session trading table with foreign flow, newest session first."""
-    return await MarketService.list_daily(get_runtime().storage, symbol, limit=limit)
-
-
-@router.get("/stocks/{symbol}/technical")
-async def get_stock_technical(
-    symbol: str,
-    interval: TechnicalInterval = TechnicalInterval.D1,
-) -> TechnicalGaugeSchema:
-    """Indicator consensus derived from stored candles."""
-    return await MarketService.get_technical(
-        get_runtime().storage, symbol, interval=interval
-    )
-
-
-@router.get("/stocks/{symbol}/fundamental")
-async def get_stock_fundamental(symbol: str) -> FundamentalRadarSchema:
-    """Five-axis fundamental score vs. comparable peers."""
-    return await MarketService.get_fundamental(get_runtime().storage, symbol)

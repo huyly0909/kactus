@@ -4,7 +4,7 @@ Manual crawl triggers *enqueue* into the shared sync queue (plain Postgres
 insert — same pattern as the gold admin API); the data-plane dispatcher
 executes them.  The request runs inside the user context, so ``created_by``
 auto-populates on the queued job.  Anything about the *crawler itself* — its
-scheduler, its vnstock tier — is forwarded to the data plane, because that is
+scheduler, whether its DNSE key is set — is forwarded to the data plane, because that is
 where the scheduler lives and it is the only process that knows.
 
 Crawl history lives in the queue (``GET /api/market/sync/jobs/search``); the
@@ -44,7 +44,7 @@ async def list_all_portfolios(
 
 @router.get("/crawl-status")
 async def crawl_status(request: Request) -> CrawlStatusSchema:
-    """Scheduler + vnstock tier status, read from the data plane (admin)."""
+    """Scheduler + DNSE-key status, read from the data plane (admin)."""
     return await data_client.scheduler_status()
 
 

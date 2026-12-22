@@ -1,15 +1,27 @@
-"""CLI commands for stock price data collection.
+"""CLI commands for stock price data collection (DNSE OpenAPI V2).
 
-Usage::
+Writes DuckDB directly, so run it where no data plane holds the file::
 
-    python manage.py data stock ohlcv -s VCI --start 2024-01-01 --end 2024-12-31
+    python manage.py data stock ohlcv -s FPT,VCB --start 2024-01-01 --end 2024-12-31
+    python manage.py data stock ohlcv -s FPT -i 1H
     python manage.py data stock listing
+
+Needs ``KACTUS_DNSE_API_KEY`` / ``KACTUS_DNSE_API_SECRET``.
 """
 
-from datetime import date
+from __future__ import annotations
+
+from datetime import date, datetime, time
 
 import typer
+from kactus_common.datetimes import VN_TZ
 from kactus_data.config import DataSettings
+from kactus_data.exceptions import RateLimitedError
+from kactus_data.sources.stock.dnse import DnseStockSource, build_dnse_client
+from kactus_data.sources.stock.tables import STOCK_LISTING_TABLE, STOCK_OHLCV_TABLE
+from kactus_data.storage.duckdb import DuckDBStorage
+from kactus_stock_vn.const import OHLCVInterval
+from kactus_stock_vn.dnse import DnseError
 from typer import Context, Option, Typer
 
 cli = Typer()
@@ -17,92 +29,75 @@ cli = Typer()
 _defaults = DataSettings()
 
 
+def _vn_bound(day: str | None, edge: time) -> datetime | None:
+    """A Vietnam calendar day → the aware instant at its start or end."""
+    if not day:
+        return None
+    return datetime.combine(date.fromisoformat(day), edge, tzinfo=VN_TZ)
+
+
 @cli.callback()
 def main(
     ctx: Context,
     db_path: str = Option(_defaults.db_path, help="Path to DuckDB database file"),
-    data_source: str = Option(
-        _defaults.data_source, "--data-source", "-d", help="Data source: KBS or VCI"
-    ),
 ):
     """Stock price data collection commands."""
-    from kactus_data.storage.duckdb import DuckDBStorage
-
-    ctx.obj = {"storage": DuckDBStorage(db_path), "data_source": data_source}
+    ctx.obj = {
+        "storage": DuckDBStorage(db_path),
+        "source": DnseStockSource(build_dnse_client(_defaults)),
+    }
 
 
 @cli.command()
 def ohlcv(
     ctx: Context,
-    symbol: str = Option(..., "--symbol", "-s", help="Stock symbol (e.g. VCI, ACB)"),
-    start: str = Option(..., "--start", help="Start date (YYYY-MM-DD)"),
-    end: str = Option(..., "--end", help="End date (YYYY-MM-DD)"),
-    interval: str = Option(
-        "1D", "--interval", "-i", help="Interval: 1m, 5m, 15m, 30m, 1H, 1D, 1W, 1M"
+    symbols: str = Option(
+        ..., "--symbol", "-s", help="Symbol(s), comma-separated (e.g. FPT,VCB)"
+    ),
+    start: str | None = Option(
+        None, "--start", help="Start day, YYYY-MM-DD (default: the crawl lookback)"
+    ),
+    end: str | None = Option(None, "--end", help="End day, YYYY-MM-DD (default: now)"),
+    interval: OHLCVInterval = Option(
+        OHLCVInterval.D1, "--interval", "-i", help="Candle interval"
     ),
 ):
-    """Sync OHLCV (candlestick) data for a stock symbol."""
-    from kactus_data.pipeline import SyncPipeline
-    from kactus_data.sources.stock.tables import STOCK_OHLCV_TABLE
-    from kactus_data.sources.stock.vnstock import VnstockOHLCVSource
-
-    start_date = date.fromisoformat(start)
-    end_date = date.fromisoformat(end)
-    source_name = ctx.obj["data_source"]
-
-    typer.echo(
-        f"Syncing OHLCV: {symbol} [{start} → {end}] interval={interval} source={source_name}"
-    )
-
-    source = VnstockOHLCVSource(source=source_name, interval=interval)
-    storage = ctx.obj["storage"]
-    pipeline = SyncPipeline(source, storage)
-
-    result = pipeline.run(
-        table=STOCK_OHLCV_TABLE,
-        code=symbol,
-        start_date=start_date,
-        end_date=end_date,
-    )
-
-    if result.success:
-        typer.secho(
-            f"✓ Fetched {result.rows_fetched} rows, stored {result.rows_stored} in {result.duration_ms:.0f}ms",
-            fg=typer.colors.GREEN,
+    """Fetch OHLCV candles from DNSE and upsert them into DuckDB."""
+    codes = [c.strip().upper() for c in symbols.split(",") if c.strip()]
+    storage: DuckDBStorage = ctx.obj["storage"]
+    source: DnseStockSource = ctx.obj["source"]
+    typer.echo(f"Fetching OHLCV {interval} for {', '.join(codes)} from DNSE ...")
+    try:
+        df = source.ohlcv(
+            codes,
+            intervals=(interval,),
+            start=_vn_bound(start, time.min),
+            end=_vn_bound(end, time.max),
         )
-    else:
-        typer.secho(f"✗ Failed: {result.error}", fg=typer.colors.RED)
-        raise typer.Exit(1)
+    except RateLimitedError as ex:
+        stored = storage.store(STOCK_OHLCV_TABLE, ex.df) if ex.df is not None else 0
+        typer.secho(f"✗ {ex} — stored {stored} partial rows", fg=typer.colors.RED)
+        raise typer.Exit(1) from ex
+    except DnseError as ex:
+        typer.secho(f"✗ {ex}", fg=typer.colors.RED)
+        raise typer.Exit(1) from ex
+    stored = storage.store(STOCK_OHLCV_TABLE, df)
+    typer.secho(f"✓ Stored {stored} candles", fg=typer.colors.GREEN)
 
 
 @cli.command()
 def listing(ctx: Context):
-    """Sync all listed stock symbols."""
-    from kactus_data.pipeline import SyncPipeline
-    from kactus_data.sources.stock.tables import STOCK_LISTING_TABLE
-    from kactus_data.sources.stock.vnstock import VnstockListingSource
+    """Refresh ``stock_listing`` from DNSE's instrument catalog (shares + ETFs).
 
-    source_name = ctx.obj["data_source"]
-    today = date.today()
-
-    typer.echo(f"Syncing all stock listings from {source_name} ...")
-
-    source = VnstockListingSource(source=source_name)
-    storage = ctx.obj["storage"]
-    pipeline = SyncPipeline(source, storage)
-
-    result = pipeline.run(
-        table=STOCK_LISTING_TABLE,
-        code="ALL",
-        start_date=today,
-        end_date=today,
-    )
-
-    if result.success:
-        typer.secho(
-            f"✓ Fetched {result.rows_fetched} symbols, stored {result.rows_stored} in {result.duration_ms:.0f}ms",
-            fg=typer.colors.GREEN,
-        )
-    else:
-        typer.secho(f"✗ Failed: {result.error}", fg=typer.colors.RED)
-        raise typer.Exit(1)
+    The Postgres catalog (``supported_assets``) is ``portfolio sync-catalog``.
+    """
+    storage: DuckDBStorage = ctx.obj["storage"]
+    source: DnseStockSource = ctx.obj["source"]
+    typer.echo("Fetching the listed-instrument catalog from DNSE ...")
+    try:
+        entries = source.catalog()
+    except DnseError as ex:
+        typer.secho(f"✗ {ex}", fg=typer.colors.RED)
+        raise typer.Exit(1) from ex
+    stored = storage.store(STOCK_LISTING_TABLE, source.listing_frame(entries))
+    typer.secho(f"✓ Stored {stored} symbols", fg=typer.colors.GREEN)

@@ -55,10 +55,8 @@
 #### 6. Data Pipeline (ETL)
 - [x] **SyncPipeline pattern** — Composable Source → Transform → Storage pipeline
 - [x] **Gold price scraper** — `MihongGoldSource` — giá vàng từ mihong.vn
-- [x] **Stock OHLCV data** — `VnstockOHLCVSource` — candlestick data (1m → 1M intervals)
-- [x] **Stock listing** — `VnstockListingSource` — danh sách mã niêm yết
-- [x] **Financial reports** — `VnstockFinanceSource` — income, balance sheet, cash flow, ratio
-- [x] **Company overview** — `VnstockCompanySource` — thông tin công ty
+- [x] **Stock data (DNSE OpenAPI V2)** — `DnseStockSource` — bảng giá, OHLCV 1D/1W, danh mục mã niêm yết (thay vnstock)
+- [ ] ~~Financial reports / Company overview / News~~ — gỡ cùng vnstock; tin tức sẽ dùng nguồn khác
 - [x] **DuckDB storage** — UPSERT / APPEND / REPLACE strategies
 - [x] **DataSourceProtocol** — Standard interface cho tất cả data sources
 - [x] **DuckDB table schema** — Typed column definitions
@@ -151,7 +149,8 @@
 - [x] **kactus-bloom** — service + hooks (`usePortfolioQuery`, `useMarketStream`) + list/detail pages + i18n (vi+en) + route/sidebar
 - [x] **Phase 0** — `vnstock_api_key`/`mihong_xsrf_token` config + `init_vnstock_auth` + DuckDB `register(df)` (text-safe)
 - [x] Verify live với key thật — quotes/catalog/refresh/SSE ✅ (xem [05](05-portfolio-verification-log.md))
-- [ ] Fix decision-support kinds (news/events/ratios/foreign_trade) — vnstock 3.4.2 hỏng, cần đánh giá nâng 4.0.4
+- [x] ~~Fix decision-support kinds (news/events/ratios/foreign_trade)~~ — không còn áp dụng: đã gỡ vnstock, stock chuyển sang DNSE (chỉ quotes + OHLCV)
+- [ ] Chọn nguồn tin tức mới (news) thay vnstock
 - [ ] Fix `fin user create-admin` (CLI quên register settings)
 
 #### Notification feature (multi-channel push: Telegram/Slack/Zalo PA) ✅

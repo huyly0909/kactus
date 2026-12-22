@@ -15,15 +15,33 @@ class TestDataSettings:
 
     def test_default_values(self):
         s = DataSettings()
-        assert s.data_source == "KBS"
         assert s.db_path == "kactus.duckdb"
+        assert s.dnse_base_url == "https://openapi.dnse.com.vn"
         assert s.database_url == "postgresql://kactus:kactus@localhost:5432/kactus"
         assert s.app_env == "dev"
 
     def test_override_values(self):
-        s = DataSettings(data_source="VCI", db_path="/tmp/test.duckdb")
-        assert s.data_source == "VCI"
-        assert s.db_path == "/tmp/test.duckdb"
+        s = DataSettings(dnse_api_key="k", dnse_api_secret="s", db_path="/tmp/x.duckdb")
+        assert s.dnse_api_key == "k"
+        assert s.db_path == "/tmp/x.duckdb"
+
+    def test_dnse_configured_needs_key_and_secret(self):
+        """A key without its secret cannot sign anything — still unconfigured."""
+        assert (
+            DataSettings(dnse_api_key="", dnse_api_secret="").dnse_configured is False
+        )
+        assert (
+            DataSettings(dnse_api_key="k", dnse_api_secret="").dnse_configured is False
+        )
+        assert (
+            DataSettings(dnse_api_key="k", dnse_api_secret="s").dnse_configured is True
+        )
+
+    def test_vnstock_settings_are_gone(self):
+        """The vnstock knobs were removed, not left dangling (extra=ignore)."""
+        s = DataSettings(data_source="VCI", vnstock_api_key="x")
+        assert not hasattr(s, "data_source")
+        assert not hasattr(s, "vnstock_api_key")
 
     def test_env_prefix(self):
         """DataSettings uses KACTUS_ prefix for env vars."""
@@ -31,10 +49,10 @@ class TestDataSettings:
 
     def test_env_override(self, monkeypatch):
         """Env vars with KACTUS_ prefix override defaults."""
-        monkeypatch.setenv("KACTUS_DATA_SOURCE", "VCI")
+        monkeypatch.setenv("KACTUS_DNSE_API_KEY", "env-key")
         monkeypatch.setenv("KACTUS_DB_PATH", "/data/custom.duckdb")
         s = DataSettings()
-        assert s.data_source == "VCI"
+        assert s.dnse_api_key == "env-key"
         assert s.db_path == "/data/custom.duckdb"
 
     def test_extra_fields_ignored(self):

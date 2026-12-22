@@ -53,7 +53,7 @@ def prod(
 
     ``workers`` defaults to 1 and raising it is a correctness bug today, not a
     tuning knob: each worker starts its own portfolio APScheduler (N workers ⇒ N
-    duplicate crawls burning the vnstock rate limit, plus DuckDB write-lock
+    duplicate crawls burning the upstream quota, plus DuckDB write-lock
     contention), owns a private SSE broker (a client only hears from the worker it
     landed on), and owns a private Zalo PA QR-login session store (the 5-step flow
     breaks when steps round-robin across workers). Scale-out needs Redis pub/sub

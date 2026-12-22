@@ -18,12 +18,9 @@ import { RefreshCountdown } from './RefreshCountdown';
 
 /** Which queue `job_type`s a cron job enqueues — mirrors
  * `kactus_common.portfolio.crawl_queue` (`{asset}_{kind}`). Quotes fans out to
- * both asset families; everything else is stock-only or the catalog. */
+ * both asset families; OHLCV is stock-only; the catalog is its own job. */
 const JOB_TYPES_BY_SCHEDULER_ID: Record<string, string[]> = {
   crawl_quotes: ['stock_quotes', 'gold_quotes'],
-  crawl_news: ['stock_news'],
-  crawl_ratios: ['stock_ratios'],
-  crawl_events: ['stock_events'],
   crawl_ohlcv: ['stock_ohlcv'],
   sync_catalog: ['catalog_sync'],
 };
@@ -93,7 +90,8 @@ const JobActions: FC = () => {
 
 /**
  * Jobs tab — the recurring APScheduler cron jobs (read-only). Header shows the
- * scheduler run-state + vnstock tier and a 5s refresh countdown; the table
+ * scheduler run-state + whether a DNSE key is configured, and a 5s refresh
+ * countdown; the table
  * lists each job's cadence and next fire time. Run/Cancel are placeholders.
  */
 export const SchedulerJobsPane: FC = () => {
@@ -281,9 +279,13 @@ export const SchedulerJobsPane: FC = () => {
           <Badge variant={data?.scheduler_running ? 'success' : 'outline'}>
             {data?.scheduler_running ? t('scheduler.jobs.running') : t('scheduler.jobs.stopped')}
           </Badge>
-          {data?.vnstock_tier && (
-            <Badge variant="secondary">
-              {t('scheduler.jobs.tier', { tier: data.vnstock_tier })}
+          {data && (
+            // Without a key every stock crawl fails ("not configured"); gold is
+            // unaffected — say so up front instead of in each failed job.
+            <Badge variant={data.dnse_configured ? 'secondary' : 'warning'}>
+              {data.dnse_configured
+                ? t('scheduler.jobs.dnse_configured')
+                : t('scheduler.jobs.dnse_missing')}
             </Badge>
           )}
         </div>

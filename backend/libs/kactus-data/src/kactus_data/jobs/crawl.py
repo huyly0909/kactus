@@ -2,44 +2,38 @@
 
 Crawl *tracking* lives in the sync queue (see :mod:`crawl_handlers`); this
 module holds the pieces that actually do work: the SystemExit-safe thread
-wrapper, the SSE nudge, the catalog refresh and the paced OHLCV backfill.
-``CrawlRun`` is retired — the queue rows are the audit trail now.
+wrapper, the SSE nudge and the catalog refresh. ``CrawlRun`` is retired — the
+queue rows are the audit trail now.
 """
 
 from __future__ import annotations
 
 import asyncio
-import time
-from datetime import date, timedelta
 
 from kactus_common.database.oltp.session import DatabaseSessionManager
 from kactus_common.portfolio.const import AssetType
 from kactus_common.portfolio.events import MarketDataRefreshedPayload
 from kactus_common.portfolio.service import SupportedAssetService
-from kactus_data.exceptions import RateLimitedError
-from kactus_data.pipeline import SyncPipeline
 from kactus_data.portfolio.provider import AssetProvider
-from kactus_data.sources.stock.auth import vnstock_min_interval
-from kactus_data.sources.stock.tables import STOCK_OHLCV_TABLE
-from kactus_data.sources.stock.vnstock import VnstockOHLCVSource
-from kactus_data.storage.duckdb import DuckDBStorage
 from loguru import logger
 
 
 async def guarded_to_thread(fn, /, *args):
     """``asyncio.to_thread``, but ``SystemExit`` becomes ``RuntimeError``.
 
-    vnai's rate-limit guard calls ``sys.exit(...)``; ``SystemExit`` is a
-    ``BaseException`` that sails past every ``except Exception`` and kills the
-    event loop (this took the whole data plane down once).  Converted inside
-    the worker thread, a rate-limit hit is just a failed job.
+    ``SystemExit`` is a ``BaseException``: it sails past every
+    ``except Exception`` and, raised in a worker thread, kills the event loop
+    (a third-party ``sys.exit()`` — vnai's rate-limit guard — once took the
+    whole data plane down).  Converted inside the thread, it is just a failed
+    job. Kept after vnstock's removal as cheap defence against the next
+    library that thinks exiting the process is error handling.
     """
 
     def _guard():
         try:
             return fn(*args)
         except SystemExit as exc:
-            raise RuntimeError(f"vnstock aborted: {exc}") from exc
+            raise RuntimeError(f"crawl aborted by sys.exit: {exc}") from exc
 
     return await asyncio.to_thread(_guard)
 
@@ -70,49 +64,29 @@ async def sync_catalog(
     providers: dict[AssetType, AssetProvider],
     asset_types: list[AssetType] | None = None,
 ) -> dict[str, int]:
-    """Refresh the supported-asset catalog for each (selected) provider."""
+    """Refresh the supported-asset catalog for each (selected) provider.
+
+    One provider failing (e.g. no DNSE key) does not stop the others; the
+    failures are re-raised together at the end so the job still ends FAILED
+    with every reason.
+    """
     out: dict[str, int] = {}
+    errors: list[str] = []
     for asset_type, provider in providers.items():
         if asset_types and asset_type not in asset_types:
             continue
-        entries = await guarded_to_thread(provider.fetch_catalog)
+        try:
+            entries = await guarded_to_thread(provider.fetch_catalog)
+        except Exception as ex:
+            logger.warning(f"Catalog sync {asset_type} failed: {ex}")
+            errors.append(f"{asset_type}: {ex}")
+            continue
         async with db.get_session() as session:
             written = await SupportedAssetService.upsert_many(
                 session, asset_type=asset_type, entries=entries
             )
         out[str(asset_type)] = written
         logger.info(f"Catalog sync {asset_type}: {written} entries")
+    if errors:
+        raise RuntimeError("catalog sync failed — " + "; ".join(errors))
     return out
-
-
-def crawl_ohlcv_blocking(
-    storage: DuckDBStorage,
-    codes: list[str],
-    *,
-    data_source: str = "VCI",
-    days: int = 7,
-) -> int:
-    """Backfill recent daily OHLCV per code, paced to the vnstock budget.
-
-    Blocking — run via :func:`guarded_to_thread`.  A rate-limit hit raises
-    :class:`RateLimitedError` with the rows already stored (each code stores as
-    it completes, so partial progress is durable).
-    """
-    end = date.today()
-    start = end - timedelta(days=days)
-    pipeline = SyncPipeline(
-        VnstockOHLCVSource(source=data_source, interval="1D"), storage
-    )
-    interval = vnstock_min_interval()
-    total = 0
-    for i, code in enumerate(codes):
-        if i:
-            time.sleep(interval)
-        try:
-            total += pipeline.run(STOCK_OHLCV_TABLE, code, start, end).rows_stored
-        except SystemExit as ex:
-            logger.warning(
-                f"ohlcv: vnstock rate limited at {code} ({i}/{len(codes)} done): {ex}"
-            )
-            raise RateLimitedError(done=i, total=len(codes), rows_stored=total) from ex
-    return total

@@ -1,7 +1,6 @@
 import { apiClient } from './apiClient';
 import type { ApiResponse } from '@/types/api';
 import type {
-  FinanceReport,
   GoldHistoryCode,
   GoldHistoryPoint,
   GoldImportResult,
@@ -9,11 +8,8 @@ import type {
   GoldScheduleResponse,
   OHLCV,
   OHLCVInterval,
-  ReportPeriod,
-  ReportType,
   StockDetail,
   StockListing,
-  StockNews,
   StockQuote,
 } from '@/types/market';
 
@@ -33,13 +29,7 @@ export interface GoldHistoryParams {
   limit?: number;
 }
 
-export interface FinanceParams {
-  report_type: ReportType;
-  period?: ReportPeriod;
-  limit?: number;
-}
-
-/** Market service — read-only access to the crawled gold / stock / finance data. */
+/** Market service — read-only access to the crawled gold / stock data. */
 export const marketService = {
   gold: async (codes?: string[]): Promise<GoldPrice[]> => {
     const { data } = await apiClient.get<ApiResponse<GoldPrice[]>>('/api/market/gold', {
@@ -112,22 +102,6 @@ export const marketService = {
   ohlcv: async (symbol: string, params: OHLCVParams = {}): Promise<OHLCV[]> => {
     const { data } = await apiClient.get<ApiResponse<OHLCV[]>>(
       `/api/market/stocks/${symbol}/ohlcv`,
-      { params },
-    );
-    return data.data;
-  },
-
-  news: async (symbol: string, limit = 20): Promise<StockNews[]> => {
-    const { data } = await apiClient.get<ApiResponse<StockNews[]>>(
-      `/api/market/stocks/${symbol}/news`,
-      { params: { limit } },
-    );
-    return data.data;
-  },
-
-  finance: async (symbol: string, params: FinanceParams): Promise<FinanceReport[]> => {
-    const { data } = await apiClient.get<ApiResponse<FinanceReport[]>>(
-      `/api/market/stocks/${symbol}/finance`,
       { params },
     );
     return data.data;

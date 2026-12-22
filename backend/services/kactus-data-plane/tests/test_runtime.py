@@ -46,20 +46,21 @@ async def test_symbol_provider_reads_postgres_not_the_control_plane(db):
 
 
 @pytest.mark.asyncio
-async def test_build_runtime_without_a_scheduler(db, tmp_path, monkeypatch):
-    """Covers the lifespan builder with the scheduler off and no network."""
+async def test_build_runtime_without_a_scheduler(db, tmp_path):
+    """Covers the lifespan builder with the scheduler off and no network.
+
+    No DNSE key is configured: the runtime must still boot (gold and every
+    read work without one) and report the stock source as unconfigured.
+    """
     from kactus_common.config import clear_settings, register_settings
-    from kactus_data_plane import app as app_mod
     from kactus_data_plane.app import build_runtime, shutdown_runtime
     from kactus_data_plane.config import Settings
 
-    # vnstock auth reaches for a key file / the network; the runtime under test
-    # is the wiring around it, not the SDK. Patched on the *importing* module —
-    # app.py bound the name at import time, so patching its source has no effect.
-    monkeypatch.setattr(app_mod, "init_vnstock_auth", lambda *a, **kw: None)
-
     settings = Settings(
-        enable_portfolio_scheduler=False, db_path=str(tmp_path / "rt.duckdb")
+        enable_portfolio_scheduler=False,
+        db_path=str(tmp_path / "rt.duckdb"),
+        dnse_api_key="",
+        dnse_api_secret="",
     )
     register_settings(settings)
     session_mod._db = db
@@ -69,6 +70,7 @@ async def test_build_runtime_without_a_scheduler(db, tmp_path, monkeypatch):
         assert runtime.scheduler is None
         assert AssetType.STOCK in runtime.providers
         assert runtime.storage is not None
+        assert runtime.dnse is not None and not runtime.dnse.configured
     finally:
         shutdown_runtime(runtime)
         session_mod._db = None

@@ -1,5 +1,8 @@
 # 05 — Portfolio: Verification Log & Known Issues
 
+> ⚠️ **Lịch sử (thời vnstock).** Nguồn cổ phiếu đã chuyển sang DNSE OpenAPI V2; các issue
+> vnstock bên dưới không còn áp dụng. Chưa có log verify live với DNSE (cần API key).
+
 > Living tracker cho việc **verify live** + **bug đang mở** của tính năng portfolio.
 > Bổ sung cho [04-portfolio-feature.md](04-portfolio-feature.md). Unit test xanh **không**
 > đủ — chúng dùng `FakeMarket` offline; doc này ghi nhận hành vi với vnstock + key thật.

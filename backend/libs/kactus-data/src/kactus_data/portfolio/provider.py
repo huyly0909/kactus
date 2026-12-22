@@ -5,8 +5,8 @@ A provider knows how to (a) build the crawlable catalog for its asset type,
 The registry maps ``AssetType → provider`` so the scheduler/crawl jobs are
 generic: a new asset class is a new provider, not a schema change.
 
-Providers are **synchronous/blocking** (vnstock + DuckDB).  The async crawl
-jobs wrap them in ``anyio.to_thread.run_sync`` and gate concurrency.
+Providers are **synchronous/blocking** (HTTP + DuckDB).  The queue handlers
+run them through ``guarded_to_thread``; the single dispatcher serialises them.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ import json
 from abc import ABC, abstractmethod
 from datetime import date, datetime
 
-import pandas as pd
 from kactus_common.database.duckdb.schema import Table
 from kactus_common.datetimes import utcnow_naive
 from kactus_common.portfolio.const import AssetType, CrawlKind
@@ -34,19 +33,12 @@ from kactus_data.sources.gold.portfolio_tables import (
 from kactus_data.sources.gold.sjc import SjcGoldSource
 from kactus_data.sources.gold.yahoo import CODE as XAU_CODE
 from kactus_data.sources.gold.yahoo import YahooGoldSource
-from kactus_data.sources.stock.market import (
-    StockMarketSource,
-    _to_table_df,
-    daily_snapshot,
-)
-from kactus_data.sources.stock.portfolio_tables import (
-    STOCK_DAILY_SNAPSHOT_TABLE,
-    STOCK_EVENTS_TABLE,
-    STOCK_NEWS_TABLE,
-    STOCK_PRICE_BOARD_TABLE,
-    STOCK_RATIOS_TABLE,
-)
+from kactus_data.sources.stock.dnse import DnseStockSource
+from kactus_data.sources.stock.portfolio_tables import STOCK_PRICE_BOARD_TABLE
+from kactus_data.sources.stock.tables import STOCK_LISTING_TABLE, STOCK_OHLCV_TABLE
 from kactus_data.storage.duckdb import DuckDBStorage
+from kactus_data.util.frame import to_table_df
+from kactus_stock_vn.dnse import DnseClient
 from loguru import logger
 
 
@@ -84,54 +76,41 @@ class AssetProvider(ABC):
 
 
 class StockAssetProvider(AssetProvider):
-    """STOCK provider — vnstock price board, news, ratios, events.
+    """STOCK provider — DNSE price board and daily/weekly candles.
 
-    ``foreign_trade`` is intentionally NOT wired: vnstock 4.x serves stock data via
-    VCI, which does not implement foreign-flow (raises ``NotImplementedError``) — it
-    was only available from the now-dead TCBS provider. The enum/table/market method
-    are kept dormant so it can be re-enabled if a source ever provides it.
+    Both kinds go through :meth:`crawl`, so the queue handler treats them
+    alike. Only the board is read back here (portfolio holdings); candles are
+    read by ``MarketService``, which pages them by symbol and interval.
     """
 
     asset_type = AssetType.STOCK
 
-    def __init__(
-        self,
-        storage: DuckDBStorage,
-        market: StockMarketSource | None = None,
-        decision_market: StockMarketSource | None = None,
-    ) -> None:
+    def __init__(self, storage: DuckDBStorage, source: DnseStockSource) -> None:
         self.storage = storage
-        # ``market`` serves quotes + catalog (settings source, e.g. KBS).
-        # ``decision_market`` serves news/events/ratios — these are near-empty on
-        # KBS (news≈1, events=0 live) but rich on VCI, so they are routed to a
-        # dedicated VCI-backed source regardless of the quotes source.
-        self.market = market or StockMarketSource()
-        self.decision_market = decision_market or StockMarketSource(source="VCI")
+        self.source = source
         self._kind_table: dict[CrawlKind, Table] = {
             CrawlKind.QUOTES: STOCK_PRICE_BOARD_TABLE,
-            CrawlKind.NEWS: STOCK_NEWS_TABLE,
-            CrawlKind.RATIOS: STOCK_RATIOS_TABLE,
-            CrawlKind.EVENTS: STOCK_EVENTS_TABLE,
+            CrawlKind.OHLCV: STOCK_OHLCV_TABLE,
         }
 
     def supported_kinds(self) -> set[CrawlKind]:
-        # OHLCV is deliberately absent from ``_kind_table``: it does not go
-        # through ``crawl()`` but through ``crawl_ohlcv_blocking`` (SyncPipeline
-        # + tier pacing, per code).  It still has to be advertised here, or the
-        # queue handler rejects every ``stock_ohlcv`` job at the gate.
-        return set(self._kind_table) | {CrawlKind.OHLCV}
+        return set(self._kind_table)
 
     def fetch_catalog(self) -> list[dict]:
-        return self.market.catalog()
+        entries = self.source.catalog()
+        if entries:
+            # The stock list page searches ``stock_listing``; refreshing it from
+            # the same response keeps the two catalogs from drifting apart.
+            self.storage.store(STOCK_LISTING_TABLE, self.source.listing_frame(entries))
+        return entries
 
     def crawl(self, kind: CrawlKind, codes: list[str]) -> int:
-        if not codes or kind not in self._kind_table:
+        table = self._kind_table.get(kind)
+        if not codes or table is None:
             return 0
         fetch = {
-            CrawlKind.QUOTES: self.market.price_board,
-            CrawlKind.NEWS: self.decision_market.news,
-            CrawlKind.RATIOS: self.decision_market.ratios,
-            CrawlKind.EVENTS: self.decision_market.events,
+            CrawlKind.QUOTES: self.source.price_board,
+            CrawlKind.OHLCV: self.source.ohlcv,
         }[kind]
         try:
             df = fetch(codes)
@@ -140,45 +119,20 @@ class StockAssetProvider(AssetProvider):
             # finish FAILED with the full reason — partial data beats none.
             stored = 0
             if ex.df is not None and not ex.df.empty:
-                stored = self.storage.store(self._kind_table[kind], ex.df)
+                stored = self.storage.store(table, ex.df)
             raise RateLimitedError(
                 done=ex.done, total=ex.total, rows_stored=stored
             ) from ex
         if df.empty:
             return 0
-        rows = self.storage.store(self._kind_table[kind], df)
-        if kind is CrawlKind.QUOTES:
-            # Derived from the same board rows — counting it too would report
-            # every quotes crawl at twice the rows it actually fetched.
-            self._store_daily_snapshot(df)
-        return rows
-
-    def _store_daily_snapshot(self, board: pd.DataFrame) -> int:
-        """Persist the session row derived from a freshly-crawled price board.
-
-        Rides along with QUOTES rather than being its own crawl kind: the board
-        already carries every figure, so this costs no request and no extra
-        rate-limit exposure. The quotes cron fires hourly through the session
-        and the table upserts on ``(symbol, trade_date)``, so the row is
-        refined all day and ends up holding the close.
-
-        Never fatal — a snapshot failure must not fail the quotes crawl that
-        produced usable board rows.
-        """
-        try:
-            snap = daily_snapshot(board, source=self.market.source)
-            if snap.empty:
-                return 0
-            return self.storage.store(STOCK_DAILY_SNAPSHOT_TABLE, snap)
-        except Exception as ex:  # pragma: no cover - defensive
-            logger.warning(f"daily snapshot failed: {ex}")
-            return 0
+        return self.storage.store(table, df)
 
     def read(self, kind: CrawlKind, codes: list[str]) -> list[dict]:
-        table = self._kind_table.get(kind)
-        if table is None:
+        if kind is not CrawlKind.QUOTES:
             return []
-        return self._read_by_column(self.storage, table, "symbol", codes)
+        return self._read_by_column(
+            self.storage, STOCK_PRICE_BOARD_TABLE, "symbol", codes
+        )
 
 
 class GoldAssetProvider(AssetProvider):
@@ -282,7 +236,7 @@ class GoldAssetProvider(AssetProvider):
                 continue
             rows.extend(fetched)
 
-        df = _to_table_df(rows, GOLD_PRICE_BOARD_TABLE)
+        df = to_table_df(rows, GOLD_PRICE_BOARD_TABLE)
         if df.empty:
             return 0
         stored = self.storage.store(GOLD_PRICE_BOARD_TABLE, df)
@@ -293,7 +247,7 @@ class GoldAssetProvider(AssetProvider):
         # (code, source). ``stored`` can exceed ``len(codes)`` — a dual-sourced
         # code writes one row per source.
         self.storage.store(
-            GOLD_PRICE_TICK_TABLE, _to_table_df(rows, GOLD_PRICE_TICK_TABLE)
+            GOLD_PRICE_TICK_TABLE, to_table_df(rows, GOLD_PRICE_TICK_TABLE)
         )
         return stored
 
@@ -437,21 +391,17 @@ def _preferred_gold_rows(rows: list[dict]) -> list[dict]:
 def build_providers(
     storage: DuckDBStorage,
     *,
-    data_source: str = "VCI",
-    decision_source: str = "VCI",
+    dnse: DnseClient | None = None,
     mihong_token: str | None = None,
 ) -> dict[AssetType, AssetProvider]:
     """Construct the provider registry (COIN deferred — no provider yet).
 
-    ``data_source`` backs quotes + catalog (settings default = KBS in prod);
-    ``decision_source`` backs news/events/ratios and defaults to VCI, which
-    serves those kinds richly (KBS returns news≈1/events=0 live).
+    ``dnse`` without a key is fine: gold still crawls, and every stock crawl
+    fails with ``DnseNotConfiguredError`` as its reason.
     """
     return {
         AssetType.STOCK: StockAssetProvider(
-            storage,
-            StockMarketSource(source=data_source),
-            decision_market=StockMarketSource(source=decision_source),
+            storage, DnseStockSource(dnse or DnseClient())
         ),
         AssetType.GOLD: GoldAssetProvider(storage, xsrf_token=mihong_token),
     }

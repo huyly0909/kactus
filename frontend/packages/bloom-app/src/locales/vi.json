@@ -76,7 +76,6 @@
     "market": "Thị trường",
     "gold": "Giá vàng",
     "stock": "Chứng khoán",
-    "finance": "Tài chính",
     "portfolios": "Danh mục",
     "notifications": "Thông báo",
     "scheduler": "Lịch trình",
@@ -102,7 +101,8 @@
     "jobs": {
       "running": "Bộ lập lịch đang chạy",
       "stopped": "Bộ lập lịch đã dừng",
-      "tier": "vnstock: {{tier}}",
+      "dnse_configured": "Đã cấu hình DNSE key",
+      "dnse_missing": "Thiếu DNSE key — crawl cổ phiếu sẽ lỗi",
       "scheduled": "Đã lên lịch",
       "paused": "Tạm dừng",
       "col_job": "Công việc",
@@ -257,7 +257,6 @@
     "refresh_in_progress": "Đang làm mới, vui lòng đợi",
     "data_refreshed": "Dữ liệu {{kind}} vừa được cập nhật",
     "quotes": "Bảng giá",
-    "news": "Tin tức",
     "empty": "Chưa có mã nào trong danh mục",
     "search_asset": "Tìm mã (VD: FPT, VCB)",
     "item_added": "Đã thêm vào danh mục",
@@ -453,9 +452,6 @@
         "gold_backfill": "Nạp vàng",
         "gold_sync": "Đồng bộ vàng",
         "stock_quotes": "Giá cổ phiếu",
-        "stock_news": "Tin cổ phiếu",
-        "stock_ratios": "Chỉ số tài chính",
-        "stock_events": "Sự kiện cổ phiếu",
         "stock_ohlcv": "Nến OHLCV",
         "gold_quotes": "Giá vàng",
         "catalog_sync": "Đồng bộ danh mục"
@@ -475,37 +471,13 @@
       "ceiling": "Trần",
       "floor": "Sàn",
       "quote": "Giá hiện tại",
-      "profile": "Hồ sơ",
-      "market_cap": "Vốn hoá",
-      "shares": "Số cổ phiếu lưu hành",
       "price_history": "Lịch sử giá",
       "no_history": "Chưa có lịch sử giá cho khung thời gian này",
-      "news": "Tin tức",
-      "no_news": "Chưa có tin tức",
       "not_found": "Không có dữ liệu cho mã này"
     },
     "interval": {
       "1D": "Theo ngày",
-      "1W": "Theo tuần",
-      "1M": "Theo tháng"
-    },
-    "finance": {
-      "title": "Tài chính",
-      "subtitle": "Báo cáo tài chính và chỉ số theo mã",
-      "symbol_placeholder": "VD: FPT",
-      "pick_symbol": "Nhập mã để xem báo cáo tài chính",
-      "empty": "Chưa có báo cáo cho mã và loại báo cáo này",
-      "metric": "Chỉ tiêu",
-      "report_type": {
-        "income_statement": "Kết quả kinh doanh",
-        "balance_sheet": "Cân đối kế toán",
-        "cash_flow": "Lưu chuyển tiền tệ",
-        "ratio": "Chỉ số"
-      },
-      "period": {
-        "year": "Theo năm",
-        "quarter": "Theo quý"
-      }
+      "1W": "Theo tuần"
     }
   },
   "errors": {

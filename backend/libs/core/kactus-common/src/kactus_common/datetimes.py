@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import datetime
 
-#: The market's local zone. Most Vietnamese source feeds (vnstock, PNJ) emit
-#: naive local time in this zone; converting it is what yields a UTC instant.
+#: The market's local zone. Most Vietnamese source feeds (DNSE REST, gold
+#: dealers) emit naive local time in this zone; converting it is what yields a
+#: UTC instant.
 VN_TZ = datetime.timezone(datetime.timedelta(hours=7))
 
 

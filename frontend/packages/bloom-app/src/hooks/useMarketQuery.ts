@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  marketService,
-  type FinanceParams,
-  type GoldHistoryParams,
-  type OHLCVParams,
-} from '@/services/marketService';
+import { marketService, type GoldHistoryParams, type OHLCVParams } from '@/services/marketService';
 
 /** Query key factory — the single source of cache keys for the market feature. */
 export const marketKeys = {
@@ -21,9 +16,6 @@ export const marketKeys = {
   stock: (symbol: string) => [...marketKeys.all, 'stock', symbol] as const,
   ohlcv: (symbol: string, params: OHLCVParams) =>
     [...marketKeys.all, 'ohlcv', symbol, params] as const,
-  news: (symbol: string) => [...marketKeys.all, 'news', symbol] as const,
-  finance: (symbol: string, params: FinanceParams) =>
-    [...marketKeys.all, 'finance', symbol, params] as const,
 };
 
 export function useGoldPrices() {
@@ -97,22 +89,6 @@ export function useOHLCV(symbol: string, params: OHLCVParams) {
   return useQuery({
     queryKey: marketKeys.ohlcv(symbol, params),
     queryFn: () => marketService.ohlcv(symbol, params),
-    enabled: !!symbol,
-  });
-}
-
-export function useStockNews(symbol: string) {
-  return useQuery({
-    queryKey: marketKeys.news(symbol),
-    queryFn: () => marketService.news(symbol),
-    enabled: !!symbol,
-  });
-}
-
-export function useFinanceReports(symbol: string, params: FinanceParams) {
-  return useQuery({
-    queryKey: marketKeys.finance(symbol, params),
-    queryFn: () => marketService.finance(symbol, params),
     enabled: !!symbol,
   });
 }

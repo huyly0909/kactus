@@ -49,44 +49,22 @@ class TestGoldImports:
 
 
 class TestStockImports:
-    def test_import_base(self):
-        from kactus_data.sources.stock.base import VnstockSource
+    def test_import_dnse_source(self):
+        from kactus_data.sources.stock.dnse import DnseStockSource
 
-        assert VnstockSource is not None
-
-    def test_import_vnstock_sources(self):
-        from kactus_data.sources.stock.vnstock import VnstockOHLCVSource
-
-        assert VnstockOHLCVSource is not None
+        assert DnseStockSource is not None
 
     def test_import_stock_package(self):
-        from kactus_data.sources.stock import VnstockSource
+        from kactus_data.sources.stock import DnseStockSource
 
-        assert VnstockSource is not None
+        assert DnseStockSource is not None
 
+    def test_vnstock_is_not_installed(self):
+        """The SDK left the dependency tree with the migration — keep it out."""
+        import importlib.util
 
-class TestCompanyImports:
-    def test_import_vnstock_company(self):
-        from kactus_data.sources.company.vnstock import VnstockCompanySource
-
-        assert VnstockCompanySource is not None
-
-    def test_import_company_package(self):
-        from kactus_data.sources.company import VnstockCompanySource
-
-        assert VnstockCompanySource is not None
-
-
-class TestFinanceImports:
-    def test_import_vnstock_finance(self):
-        from kactus_data.sources.finance.vnstock import VnstockFinanceSource
-
-        assert VnstockFinanceSource is not None
-
-    def test_import_finance_package(self):
-        from kactus_data.sources.finance import VnstockFinanceSource
-
-        assert VnstockFinanceSource is not None
+        assert importlib.util.find_spec("vnstock") is None
+        assert importlib.util.find_spec("vnai") is None
 
 
 class TestDomainPlaceholders:

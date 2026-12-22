@@ -1,17 +1,16 @@
-"""Stock price data sources — OHLCV and listing.
+"""Stock price data — DNSE OpenAPI V2 board, candles and listing.
 
-Providers:
-- vnstock: VnstockOHLCVSource, VnstockListingSource
+The HTTP client and its wire models live in the domain lib
+(``kactus_stock_vn.dnse``); this package maps them onto DuckDB tables.
 """
 
-from kactus_data.sources.stock.base import VnstockSource
+from kactus_data.sources.stock.dnse import DnseStockSource
+from kactus_data.sources.stock.portfolio_tables import STOCK_PRICE_BOARD_TABLE
 from kactus_data.sources.stock.tables import STOCK_LISTING_TABLE, STOCK_OHLCV_TABLE
-from kactus_data.sources.stock.vnstock import VnstockListingSource, VnstockOHLCVSource
 
 __all__ = [
-    "VnstockSource",
-    "VnstockOHLCVSource",
-    "VnstockListingSource",
-    "STOCK_OHLCV_TABLE",
+    "DnseStockSource",
     "STOCK_LISTING_TABLE",
+    "STOCK_OHLCV_TABLE",
+    "STOCK_PRICE_BOARD_TABLE",
 ]

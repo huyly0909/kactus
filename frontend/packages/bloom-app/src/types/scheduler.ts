@@ -21,6 +21,7 @@ export interface CrawlJob {
 
 export interface CrawlStatus {
   scheduler_running: boolean;
-  vnstock_tier?: string | null;
+  /** A DNSE API key + secret is set on the data plane (stock crawls need it). */
+  dnse_configured: boolean;
   jobs: CrawlJob[];
 }

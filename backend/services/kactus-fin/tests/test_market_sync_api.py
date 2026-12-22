@@ -351,7 +351,7 @@ SEED = [
     ("gold_backfill", "mihong", SyncJobStatus.FAILED, datetime.date(2026, 7, 2)),
     ("gold_sync", "yahoo", SyncJobStatus.SUCCESS, datetime.date(2026, 7, 3)),
     ("gold_sync", "sjc", SyncJobStatus.CANCELLED, datetime.date(2026, 7, 4)),
-    ("stock_sync", "vnstock", SyncJobStatus.SUCCESS, datetime.date(2026, 7, 5)),
+    ("stock_sync", "dnse", SyncJobStatus.SUCCESS, datetime.date(2026, 7, 5)),
     ("gold_backfill", "yahoo", SyncJobStatus.PENDING, datetime.date(2026, 7, 6)),
     ("gold_sync", "mihong", SyncJobStatus.RUNNING, datetime.date(2026, 7, 7)),
 ]

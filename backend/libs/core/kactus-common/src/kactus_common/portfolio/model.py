@@ -91,7 +91,7 @@ class CrawlRun(Base, ModelMixin):
     __tablename__ = "crawl_runs"
 
     asset_type: Mapped[str] = mapped_column(String(16), index=True)
-    # quotes | news | foreign_trade | ratios | ohlcv | events | catalog
+    # quotes | ohlcv | catalog (older rows may hold retired vnstock-era kinds)
     kind: Mapped[str] = mapped_column(String(32), index=True)
     trigger: Mapped[str] = mapped_column(String(16), default=CrawlTrigger.CRON)
     portfolio_id: Mapped[UnsignedBigInt | None] = mapped_column(default=None)

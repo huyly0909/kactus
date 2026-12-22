@@ -19,14 +19,15 @@ class AssetType(StrEnum):
 
 
 class CrawlKind(StrEnum):
-    """The dataset a crawl run produces."""
+    """The dataset a crawl run produces.
+
+    ``news`` / ``ratios`` / ``events`` / ``foreign_trade`` were vnstock-era
+    kinds and are gone; old ``crawl_runs`` / ``sync_jobs`` rows may still name
+    them (plain strings, never parsed back into this enum).
+    """
 
     QUOTES = "quotes"
-    NEWS = "news"
-    FOREIGN_TRADE = "foreign_trade"
-    RATIOS = "ratios"
     OHLCV = "ohlcv"
-    EVENTS = "events"
     CATALOG = "catalog"  # supported-asset sync
 
 

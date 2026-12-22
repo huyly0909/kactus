@@ -9,7 +9,7 @@ import type { MarketRefreshedEvent } from '@/types/portfolio';
  *
  * The backend broadcasts a `data_refreshed` event to ALL subscribers whenever a
  * crawl writes fresh data; we invalidate the portfolio caches so any visible
- * quotes/news widget refetches.  EventSource auto-reconnects on transient drops.
+ * quotes widget refetches.  EventSource auto-reconnects on transient drops.
  */
 export function useMarketStream(options: { notify?: boolean } = {}) {
   const queryClient = useQueryClient();

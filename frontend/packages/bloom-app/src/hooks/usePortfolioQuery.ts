@@ -10,7 +10,6 @@ export const portfolioKeys = {
   lists: () => [...portfolioKeys.all, 'list'] as const,
   detail: (id: string) => [...portfolioKeys.all, 'detail', id] as const,
   quotes: (id: string) => [...portfolioKeys.all, 'quotes', id] as const,
-  news: (id: string) => [...portfolioKeys.all, 'news', id] as const,
   assets: (params: Record<string, unknown>) => ['assets', 'supported', params] as const,
 };
 
@@ -34,14 +33,6 @@ export function usePortfolioQuotes(id: string) {
   return useQuery({
     queryKey: portfolioKeys.quotes(id),
     queryFn: () => portfolioService.quotes(id),
-    enabled: !!id,
-  });
-}
-
-export function usePortfolioNews(id: string) {
-  return useQuery({
-    queryKey: portfolioKeys.news(id),
-    queryFn: () => portfolioService.news(id),
     enabled: !!id,
   });
 }

@@ -79,7 +79,7 @@ services:
     # ONE WORKER AND ONE REPLICA — load-bearing, do not raise either. This
     # process holds the only read-write DuckDB handle in the deployment and runs
     # the crawl scheduler in-process. A second of either would mean a lock
-    # IOException on every write and N× the vnstock rate-limit spend, and there
+    # IOException on every write and N× the DNSE quota spend, and there
     # is no leader election to fall back on. Scaling this out means Redis
     # pub/sub for the crawl trigger and a real job queue, not `--workers 2`.
     deploy:

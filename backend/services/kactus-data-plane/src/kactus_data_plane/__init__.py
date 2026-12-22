@@ -1,7 +1,7 @@
 """Kactus data plane — the only process that opens DuckDB read-write.
 
 Owns the ETL: the DuckDB storage handle, the ``AssetProvider`` registry, the
-APScheduler cron jobs and the vnstock session. Serves them to the control plane
+APScheduler cron jobs and the DNSE client. Serves them to the control plane
 over ``/internal/*``, which is reachable on the internal network only.
 
 Runs at **one worker, one replica** — permanently. That is not a limitation

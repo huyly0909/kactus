@@ -1,9 +1,10 @@
 [project]
 name = "kactus-stock-vn"
 version = "0.1.0"
-description = "Vietnam stock-market domain: report/interval enums, market read schemas"
+description = "Vietnam stock-market domain: interval enums, market read schemas, DNSE OpenAPI client"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.28.0",
     "kactus-common",
     "pydantic>=2.12.5",
 ]

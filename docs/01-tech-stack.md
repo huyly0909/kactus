@@ -50,7 +50,7 @@ Frontend áp dụng best practices từ dự án **Builtiful** (ERP/POS platform
 | **Logging** | Loguru | Structured logging |
 | **Serialization** | orjson | Fast JSON serialization |
 | **Events** | blinker + fastapi-events | In-process event dispatching |
-| **Data Sources** | vnstock ≥ 3.0 | Vietnam stock market data |
+| **Data Sources** | DNSE OpenAPI V2 (httpx, HMAC) | Vietnam stock quotes, OHLCV, listing — [dnse/](dnse/README.md) |
 | **Data Sources** | requests | HTTP scraping (gold prices) |
 | **ID Generation** | snowflake-id | Distributed unique ID |
 | **String Utils** | inflect | Pluralization, table naming |

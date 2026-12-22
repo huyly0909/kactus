@@ -1,9 +1,9 @@
 """kactus-data-plane application factory + lifespan.
 
-Boots the ETL side of the platform: vnstock auth, the DuckDB handle, the asset
-providers, the SSE bridge and the crawl scheduler — in that order, because the
-scheduler may fire before the first request and the SSE handler has to be
-registered before it does (blinker raises ``KeyError`` on a foreground dispatch
+Boots the ETL side of the platform: the DNSE client, the DuckDB handle, the
+asset providers, the SSE bridge and the crawl scheduler — in that order,
+because the scheduler may fire before the first request and the SSE handler
+has to be registered before it does (blinker raises ``KeyError`` on a foreground dispatch
 with no handler attached).
 """
 
@@ -23,7 +23,7 @@ from kactus_common.sse.market import register_sse_handler
 from kactus_data.jobs.scheduler import build_scheduler
 from kactus_data.jobs.sync_queue import SyncJobDeps, run_dispatcher
 from kactus_data.portfolio.provider import build_providers
-from kactus_data.sources.stock.auth import init_vnstock_auth
+from kactus_data.sources.stock.dnse import build_dnse_client
 from kactus_data.storage.duckdb import DuckDBStorage
 from kactus_data_plane.api.assets import router as assets_router
 from kactus_data_plane.api.health import router as health_router
@@ -69,7 +69,7 @@ def _warn_if_misconfigured(settings) -> None:
             "This service must run at exactly one worker and one replica: each "
             "process would open its own DuckDB write handle (IOException on the "
             "lock file) and run its own copy of the scheduler (duplicate crawls, "
-            "N× the vnstock rate-limit budget). Use --workers 1."
+            "N× the DNSE quota spent). Use --workers 1."
         )
 
     if getattr(settings, "coordination_backend", "memory") != "redis":
@@ -83,14 +83,23 @@ def _warn_if_misconfigured(settings) -> None:
 
 
 def build_runtime(settings) -> DataRuntime:
-    """Authenticate vnstock, open DuckDB, build providers, start the scheduler."""
-    init_vnstock_auth()
+    """Build the DNSE client, open DuckDB, build providers, start the scheduler."""
+    dnse = build_dnse_client(settings)
+    if dnse.configured:
+        logger.info(f"DNSE OpenAPI configured ({dnse.base_url})")
+    else:
+        # Not fatal: gold crawls and every read still work. Stock crawls fail
+        # with "not configured" as their reason until the key is set.
+        logger.warning(
+            "KACTUS_DNSE_API_KEY / KACTUS_DNSE_API_SECRET not set — stock "
+            "quotes, OHLCV and the stock catalog will not crawl."
+        )
 
     db = get_db()
     storage = DuckDBStorage(settings.db_path)
     providers = build_providers(
         storage,
-        data_source=settings.data_source,
+        dnse=dnse,
         mihong_token=getattr(settings, "mihong_xsrf_token", ""),
     )
     symbol_provider = WatchlistSymbolProvider(db)
@@ -113,6 +122,7 @@ def build_runtime(settings) -> DataRuntime:
         storage=storage,
         symbol_provider=symbol_provider,
         scheduler=scheduler,
+        dnse=dnse,
     )
     set_runtime(runtime)
     logger.info(f"Data runtime initialised (scheduler={'on' if scheduler else 'off'})")
@@ -125,6 +135,8 @@ def shutdown_runtime(runtime: DataRuntime | None) -> None:
             runtime.scheduler.shutdown(wait=False)
         except Exception:  # pragma: no cover - defensive
             pass
+    if runtime is not None and runtime.dnse is not None:
+        runtime.dnse.close()
     set_runtime(None)
 
 

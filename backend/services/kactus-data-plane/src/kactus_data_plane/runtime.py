@@ -22,6 +22,7 @@ from kactus_common.portfolio.const import AssetType
 from kactus_common.portfolio.symbol_provider import SymbolProvider
 from kactus_data.portfolio.provider import AssetProvider
 from kactus_data.storage.duckdb import DuckDBStorage
+from kactus_stock_vn.dnse import DnseClient
 
 if TYPE_CHECKING:
     import asyncio
@@ -36,6 +37,9 @@ class DataRuntime:
     storage: DuckDBStorage
     symbol_provider: SymbolProvider
     scheduler: "AsyncIOScheduler | None" = None
+    #: The stock providers' DNSE client — held here so status can report
+    #: whether a key is set and shutdown can close its connection pool.
+    dnse: DnseClient | None = None
     #: The single FIFO sync-job dispatcher for this process (the DuckDB writer).
     sync_dispatcher: "asyncio.Task | None" = None
     _extra: dict = field(default_factory=dict)

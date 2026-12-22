@@ -1,12 +1,11 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   usePortfolio,
-  usePortfolioNews,
   usePortfolioQuotes,
   useRefreshPortfolio,
   useRemoveItem,
@@ -21,12 +20,11 @@ export function PortfolioDetailPage() {
   const navigate = useNavigate();
   const { id = '' } = useParams<{ id: string }>();
 
-  // Live SSE: refetch quotes/news whenever a crawl publishes fresh data.
+  // Live SSE: refetch quotes whenever a crawl publishes fresh data.
   useMarketStream({ notify: true });
 
   const { data: portfolio, isLoading } = usePortfolio(id);
   const { data: quotes = [] } = usePortfolioQuotes(id);
-  const { data: news = [] } = usePortfolioNews(id);
   const refresh = useRefreshPortfolio(id);
   const removeItem = useRemoveItem(id);
 
@@ -65,45 +63,14 @@ export function PortfolioDetailPage() {
         <AssetPicker portfolioId={id} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">{t('portfolio.quotes')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <QuotesTable items={portfolio?.items ?? []} quotes={quotes} onRemove={handleRemove} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('portfolio.news')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {news.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t('common.no_data')}</p>
-            )}
-            {news.slice(0, 15).map((n, i) => (
-              <a
-                key={`${n.symbol}-${n.news_id ?? i}`}
-                href={n.url ?? '#'}
-                target="_blank"
-                rel="noreferrer"
-                className="block rounded-md border border-border p-2 text-sm transition-colors hover:bg-accent"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium">{n.symbol}</span>
-                  {n.url && <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />}
-                </div>
-                <p className="line-clamp-2 text-muted-foreground">{n.title}</p>
-                {n.published_at && (
-                  <p className="mt-1 text-xs text-muted-foreground">{n.published_at}</p>
-                )}
-              </a>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t('portfolio.quotes')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QuotesTable items={portfolio?.items ?? []} quotes={quotes} onRemove={handleRemove} />
+        </CardContent>
+      </Card>
     </div>
   );
 }

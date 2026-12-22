@@ -53,8 +53,8 @@ from kactus_data.sources.gold.sjc import (
 )
 from kactus_data.sources.gold.yahoo import CODE as XAU_CODE
 from kactus_data.sources.gold.yahoo import YahooGoldSource
-from kactus_data.sources.stock.market import _to_table_df
 from kactus_data.storage.duckdb import DuckDBStorage
+from kactus_data.util.frame import to_table_df
 from kactus_data.util.time import to_event_dt
 from kactus_gold.const import GoldJobType
 from loguru import logger
@@ -130,7 +130,7 @@ def _store_history(storage: DuckDBStorage, rows: list[dict]) -> int:
     if not rows:
         return 0
     return storage.store(
-        GOLD_PRICE_HISTORY_TABLE, _to_table_df(rows, GOLD_PRICE_HISTORY_TABLE)
+        GOLD_PRICE_HISTORY_TABLE, to_table_df(rows, GOLD_PRICE_HISTORY_TABLE)
     )
 
 
@@ -338,9 +338,9 @@ def _store_sync_rows(storage: DuckDBStorage, rows: list[dict]) -> int:
     if not rows:
         return 0
     ticks = storage.store(
-        GOLD_PRICE_TICK_TABLE, _to_table_df(rows, GOLD_PRICE_TICK_TABLE)
+        GOLD_PRICE_TICK_TABLE, to_table_df(rows, GOLD_PRICE_TICK_TABLE)
     )
-    storage.store(GOLD_PRICE_BOARD_TABLE, _to_table_df(rows, GOLD_PRICE_BOARD_TABLE))
+    storage.store(GOLD_PRICE_BOARD_TABLE, to_table_df(rows, GOLD_PRICE_BOARD_TABLE))
     return ticks
 
 

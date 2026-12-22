@@ -4,7 +4,6 @@ import type {
   AssetType,
   CrawlKind,
   CrawlTriggerResult,
-  MarketNews,
   MarketQuote,
   Portfolio,
   PortfolioDetail,
@@ -69,11 +68,6 @@ export const portfolioService = {
     const { data } = await apiClient.get<ApiResponse<MarketQuote[]>>(
       `/api/portfolios/${id}/quotes`,
     );
-    return data.data;
-  },
-
-  news: async (id: string): Promise<MarketNews[]> => {
-    const { data } = await apiClient.get<ApiResponse<MarketNews[]>>(`/api/portfolios/${id}/news`);
     return data.data;
   },
 

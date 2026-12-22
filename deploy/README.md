@@ -50,8 +50,8 @@ port 17630.
 
 It holds the only read-write DuckDB handle in the deployment and runs the crawl
 APScheduler in-process. A second process of either kind means
-`IOException: Could not set lock on file` on every write and N× the vnstock rate
-limit burned per tick, with no leader election to fall back on. Scaling the crawl
+`IOException: Could not set lock on file` on every write and N× the DNSE API
+quota burned per tick, with no leader election to fall back on. Scaling the crawl
 out is a Redis-queue project, not a `--workers` change.
 
 The service warns loudly at boot if it detects more than one worker

@@ -11,8 +11,8 @@ one that mixes ``NotificationSettings`` in — the gateway's settings do not car
 ``zalo_pa_*`` at all.
 
 It no longer inherits ``DataSettings``: after the data-plane split this process
-neither crawls nor opens DuckDB, so ``data_source``, ``vnstock_api_key`` and
-``db_path`` are not its business. They live on kactus-data-plane's settings.
+neither crawls nor opens DuckDB, so the DNSE credentials and ``db_path`` are
+not its business. They live on kactus-data-plane's settings.
 What replaced them is ``data_plane_url`` + ``internal_service_token`` on
 ``CommonSettings`` — the address of the service that does own them.
 

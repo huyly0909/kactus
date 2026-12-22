@@ -119,7 +119,7 @@ def _warn_if_multi_worker(settings) -> None:
 async def lifespan(app: FastAPI):
     """Application lifespan.
 
-    Short by design. Everything that used to be built here — vnstock auth, the
+    Short by design. Everything that used to be built here — crawler auth, the
     DuckDB handle, the asset providers, the crawl scheduler — moved to
     kactus-data-plane. This process owns no long-lived resource beyond its
     connection pools, which is what lets it run at more than one worker.

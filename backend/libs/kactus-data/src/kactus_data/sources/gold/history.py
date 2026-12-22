@@ -29,8 +29,8 @@ from kactus_data.sources.gold.portfolio_tables import (
     UNIT_VND_PER_LUONG,
 )
 from kactus_data.sources.gold.yahoo import CODE as XAU_CODE
-from kactus_data.sources.stock.market import _to_table_df
 from kactus_data.storage.duckdb import DuckDBStorage
+from kactus_data.util.frame import to_table_df
 from kactus_data.util.time import to_event_dt
 from kactus_gold.schema import GoldImportResultSchema
 
@@ -175,7 +175,7 @@ def parse_history_csv(
             ["updated_at"] if "updated_at" in df.columns else []
         )
         df = df.sort_values(sort_cols).drop_duplicates(["code", "date"], keep="last")
-    df = _to_table_df(df.to_dict("records"), GOLD_PRICE_HISTORY_TABLE)
+    df = to_table_df(df.to_dict("records"), GOLD_PRICE_HISTORY_TABLE)
     return dataset, df, rows_parsed, skipped, errors
 
 

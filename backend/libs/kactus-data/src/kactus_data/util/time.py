@@ -1,6 +1,6 @@
 """Compute the canonical UTC ``event_dt`` for OLAP business rows.
 
-Vietnamese market feeds (vnstock candles, PNJ snapshots, exchange news/events)
+Vietnamese market feeds (exchange REST timestamps, gold-dealer snapshots)
 emit their timestamps in Vietnam wall-clock — naive local time, or a bare
 calendar date meaning "midnight in Vietnam". We keep that native value verbatim
 in its own column and derive a single canonical UTC instant into the reserved
@@ -41,7 +41,7 @@ def to_event_dt(value: object, *, dayfirst: bool = False) -> datetime.datetime |
     """Scalar form of :func:`to_event_dt_series` — native VN value → naive UTC.
 
     Returns ``None`` for missing/unparseable input (stored as NULL). Use it in
-    per-row builders (news / events / foreign-trade) where the native timestamp
+    per-row builders where the native timestamp
     is a free-form source string.
     """
     ts = pd.to_datetime(value, errors="coerce", dayfirst=dayfirst)

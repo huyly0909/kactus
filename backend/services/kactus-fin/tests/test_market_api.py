@@ -232,20 +232,6 @@ async def test_interval_outside_the_enum_never_reaches_the_data_plane(
 
 
 @pytest.mark.asyncio
-async def test_finance_forwards_report_type_as_a_plain_string(client, data_plane):
-    """The enum must be sent by *value*, not as ``ReportType.INCOME_STATEMENT``.
-
-    A str() of the enum member would produce a query the data plane rejects —
-    the kind of mismatch that only shows up across a process boundary.
-    """
-    await client.get(
-        "/api/market/stocks/FPT/finance",
-        params={"report_type": "balance_sheet", "period": "quarter"},
-    )
-    assert data_plane.last("finance")["report_type"] == "balance_sheet"
-
-
-@pytest.mark.asyncio
 async def test_data_plane_failure_is_502_not_an_empty_list(client, monkeypatch):
     """An unreachable data plane must not render as "no data".
 

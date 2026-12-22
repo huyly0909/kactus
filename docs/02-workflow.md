@@ -200,10 +200,10 @@ SyncResult { rows_fetched, rows_stored, duration_ms }
 | Source Class | Nguồn dữ liệu | Dữ liệu |
 |-------------|----------------|----------|
 | `MihongGoldSource` | mihong.vn API | Giá vàng trong nước (SJC, etc.) |
-| `VnstockOHLCVSource` | vnstock (KBS) | Candlestick OHLCV (1m → 1M) |
-| `VnstockListingSource` | vnstock (KBS) | Danh sách mã cổ phiếu niêm yết |
-| `VnstockFinanceSource` | vnstock (KBS) | Báo cáo tài chính (income, balance, cash flow, ratio) |
-| `VnstockCompanySource` | vnstock (VCI) | Thông tin tổng quan công ty |
+| `DnseStockSource` | DNSE OpenAPI V2 | Bảng giá (secdef + khớp lệnh cuối), OHLCV 1D/1W, danh mục mã (HOSE/HNX/UPCOM) |
+
+> vnstock/vnai đã bị gỡ: không còn báo cáo tài chính, hồ sơ công ty, tin tức,
+> chỉ số, sự kiện. Tin tức sẽ dùng nguồn khác (chưa chọn).
 
 ### DuckDB Storage Strategies
 
@@ -227,8 +227,8 @@ APScheduler (chạy trong kactus-fin lifespan, tz Asia/Ho_Chi_Minh, mon-fri 9-15
    ▼
 kactus_data.jobs.crawl_*(codes)   ← portfolio-ignorant, chỉ nhận list[str]
    │
-   │ 2. anyio.to_thread.run_sync(...) — vnstock/mihong blocking → DuckDBStorage.store()
-   │    STOCK→vnstock (price_board batch, news, foreign, ratios, ohlcv, events)
+   │ 2. anyio.to_thread.run_sync(...) — DNSE/SJC/mihong blocking → DuckDBStorage.store()
+   │    STOCK→DNSE (price_board, ohlcv 1D/1W)
    │    GOLD→mihong (giá vàng)        COIN→defer
    │    ghi crawl_runs (audit)
    ▼

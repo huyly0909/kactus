@@ -1,7 +1,11 @@
 # Portfolio Feature — Multi-Asset Watchlist + ETL/Cron + SSE
 
+> ⚠️ **Đã chuyển nguồn cổ phiếu sang DNSE OpenAPI V2** — vnstock/vnai đã gỡ khỏi codebase.
+> Các phần nói về vnstock (auth, tier, pacing, news/events/ratios/foreign_trade) bên dưới là
+> **lịch sử**. Hiện trạng: [CLAUDE.md → Crawl queue & the DNSE stock source](../CLAUDE.md), tài liệu API: [dnse/](dnse/README.md).
+
 > **Trạng thái**: ✅ **Implemented** (backend + frontend; 280 backend tests pass, frontend `tsc -b` + `vite build` xanh). Chưa verify với dữ liệu vnstock thật (cần key + chạy server). Xem **§16 As-built notes** cho các điểm khác blueprint gốc.
-> **Liên quan**: [01-tech-stack.md](01-tech-stack.md) · [02-workflow.md](02-workflow.md) · [03-feature-status.md](03-feature-status.md) · vnstock reference: [../services/kactus-fin/docs/vnstock/README.md](../services/kactus-fin/docs/vnstock/README.md), [data-collection.md](../services/kactus-fin/docs/vnstock/data-collection.md)
+> **Liên quan**: [01-tech-stack.md](01-tech-stack.md) · [02-workflow.md](02-workflow.md) · [03-feature-status.md](03-feature-status.md) · DNSE reference: [dnse/README.md](dnse/README.md)
 
 ---
 
@@ -269,9 +273,7 @@ Stack: React 18 + Vite + TanStack Query v5 + Zustand + shadcn/ui + i18next + **s
 
 ## 15. References
 
-- vnstock API: [../services/kactus-fin/docs/vnstock/api-reference.md](../services/kactus-fin/docs/vnstock/api-reference.md)
-- vnstock cron/backfill: [../services/kactus-fin/docs/vnstock/data-collection.md](../services/kactus-fin/docs/vnstock/data-collection.md), [backfill-strategies.md](../services/kactus-fin/docs/vnstock/backfill-strategies.md)
-- vnstock auth/tier: [../services/kactus-fin/docs/vnstock/authentication.md](../services/kactus-fin/docs/vnstock/authentication.md)
+- DNSE OpenAPI V2 (thay vnstock): [dnse/README.md](dnse/README.md) — auth [01](dnse/01-auth.md), REST market data [02](dnse/02-rest-market-data.md)
 - Feature app pattern & data pipeline: [02-workflow.md](02-workflow.md)
 
 ---

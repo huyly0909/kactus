@@ -88,10 +88,10 @@ class CrawlRunSchema(BaseSchema):
 # them on ``/api/*``. Defined once so the wire shape has a single owner.
 # --------------------------------------------------------------------------- #
 class MarketRowSchema(BaseSchema):
-    """Generic decision-support row (foreign trade / ratios / events).
+    """Generic stored market row (a price-board line, for now).
 
-    Curated identity in ``symbol``; the full source row in ``data`` (opaque,
-    shape varies by dataset and vnstock source)."""
+    Curated identity in ``symbol``; the full stored row in ``data`` (opaque,
+    shape varies by asset type and dataset)."""
 
     symbol: str | None = None
     data: OpaqueDict = {}
@@ -121,7 +121,9 @@ class CrawlStatusSchema(BaseSchema):
     """Crawl/scheduler status snapshot (admin view, served by the data plane)."""
 
     scheduler_running: bool
-    vnstock_tier: str | None = None
+    #: Whether a DNSE key + secret are set. Without them every stock crawl
+    #: fails ("not configured"); gold is unaffected.
+    dnse_configured: bool = False
     jobs: list[CrawlJobSchema] = []
 
 

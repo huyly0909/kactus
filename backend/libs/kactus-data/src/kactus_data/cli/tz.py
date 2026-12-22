@@ -32,22 +32,13 @@ _defaults = DataSettings()
 _EVENT_DT_SOURCES: dict[str, str] = {
     "stock_ohlcv": "time",
     "gold_price_history": "CAST(date AS TIMESTAMP)",
-    "stock_news": "TRY_CAST(published_at AS TIMESTAMP)",
-    "stock_events": "TRY_CAST(event_date AS TIMESTAMP)",
-    "stock_foreign_trade": "TRY_CAST(trade_date AS TIMESTAMP)",
 }
 
 #: table → audit timestamp columns written in server-local time historically.
 _AUDIT_COLS: dict[str, list[str]] = {
     "gold_price_board": ["crawled_at"],
     "stock_price_board": ["crawled_at"],
-    "stock_news": ["crawled_at"],
-    "stock_events": ["crawled_at"],
-    "stock_foreign_trade": ["crawled_at"],
-    "stock_ratios": ["crawled_at"],
     "stock_listing": ["synced_at"],
-    "stock_finance": ["synced_at"],
-    "stock_company": ["synced_at"],
 }
 
 

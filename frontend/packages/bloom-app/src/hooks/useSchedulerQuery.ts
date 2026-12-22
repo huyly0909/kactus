@@ -8,7 +8,7 @@ export const crawlKeys = {
 };
 
 /**
- * Scheduler status (cron jobs + vnstock tier). Fetched once on mount; there is
+ * Scheduler status (cron jobs + DNSE key state). Fetched once on mount; there is
  * no `refetchInterval` — the Scheduler page's `RefreshCountdown` owns the
  * cadence and calls `refetch()` on each tick / manual click.
  */

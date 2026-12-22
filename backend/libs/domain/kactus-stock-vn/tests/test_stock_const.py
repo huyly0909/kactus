@@ -2,25 +2,29 @@
 
 from __future__ import annotations
 
-from kactus_stock_vn.const import OHLCVInterval, ReportPeriod, ReportType
-from kactus_stock_vn.schema import FinanceReportSchema
+from decimal import Decimal
+
+from kactus_stock_vn.const import CRAWLED_INTERVALS, OHLCVInterval
+from kactus_stock_vn.dnse.const import RESOLUTION
+from kactus_stock_vn.schema import StockDetailSchema, StockQuoteSchema
 
 
-def test_report_wire_values_unchanged():
-    """The enums moved packages; the DB/wire strings must not have moved."""
-    assert ReportType.INCOME_STATEMENT == "income_statement"
-    assert ReportType.RATIO == "ratio"
-    assert ReportPeriod.QUARTER == "quarter"
+def test_interval_wire_values_unchanged():
+    """Stored ``stock_ohlcv.interval`` values must survive the vendor switch."""
     assert OHLCVInterval.D1 == "1D"
+    assert OHLCVInterval.W1 == "1W"
+    assert OHLCVInterval.H1 == "1H"
 
 
-def test_finance_report_schema_roundtrip():
-    r = FinanceReportSchema(
-        symbol="FPT",
-        report_type="income_statement",
-        period="year",
-        year=2025,
-        data={"revenue": "1"},
-    )
-    assert r.report_type is ReportType.INCOME_STATEMENT
-    assert r.quarter is None
+def test_every_interval_maps_to_a_dnse_resolution():
+    """An interval DNSE cannot serve must not be offered to the API."""
+    assert set(RESOLUTION) == set(OHLCVInterval)
+    assert set(CRAWLED_INTERVALS) <= set(OHLCVInterval)
+
+
+def test_quote_schema_serialises_money_as_string():
+    quote = StockQuoteSchema(symbol="FPT", match_price=Decimal("57100"), ref_price=None)
+    dumped = quote.model_dump(mode="json")
+    assert dumped["match_price"] == "57100"
+    detail = StockDetailSchema(symbol="FPT", organ_name="FPT Corp", quote=quote)
+    assert detail.quote is not None and detail.quote.symbol == "FPT"

@@ -56,8 +56,9 @@ services:
       sh -c "python manage.py fin db upgrade &&
       uvicorn kactus_fin.app:app --host 0.0.0.0 --port 17600 --workers 2 --log-level info"
 
-  # The data plane — not published, same as prod. Staging shares the vnstock
-  # rate-limit budget with prod if it points at the same key, so consider
+  # The data plane — not published, same as prod. DNSE quotas are per API key
+  # (KACTUS_DNSE_API_KEY / KACTUS_DNSE_API_SECRET in .env), so a staging that
+  # reuses prod's key shares its hourly/daily budget — use a separate key, or
   # KACTUS_ENABLE_PORTFOLIO_SCHEDULER=false here to keep it from competing.
   kactus-data-plane:
     build:

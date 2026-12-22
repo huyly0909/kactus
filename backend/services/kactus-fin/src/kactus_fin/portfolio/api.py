@@ -38,7 +38,7 @@ from kactus_common.schemas import MessageResponse, Pagination
 from kactus_common.sse.broker import get_sse_broker
 from kactus_fin import data_client
 from kactus_fin.dependencies import provide_session
-from kactus_fin.portfolio.schema import MarketNewsSchema, MarketQuoteSchema
+from kactus_fin.portfolio.schema import MarketQuoteSchema
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
@@ -252,22 +252,6 @@ async def get_quotes(
     return out
 
 
-@router.get("/{portfolio_id}/news")
-@permission(ProjectPermission.project, PermissionAct.read)
-@provide_session
-async def get_news(
-    portfolio_id: int, request: Request, session: AsyncSession
-) -> list[MarketNewsSchema]:
-    """Recent news for the portfolio's stock instruments."""
-    await PortfolioService.get_or_404(session, portfolio_id)
-    grouped = await _items_by_type(session, portfolio_id)
-    out: list[MarketNewsSchema] = []
-    for asset_type, codes in grouped.items():
-        rows = await data_client.read_assets(asset_type, CrawlKind.NEWS, codes)
-        out.extend(MarketNewsSchema.model_validate(row.data) for row in rows)
-    return out
-
-
 @router.post("/{portfolio_id}/refresh")
 @permission(ProjectPermission.project, PermissionAct.write)
 @provide_session
@@ -307,7 +291,7 @@ async def refresh_portfolio(
 
 
 # --------------------------------------------------------------------------- #
-# Asset catalog + decision-support detail reads
+# Asset catalog + stored-row detail reads
 # --------------------------------------------------------------------------- #
 @assets_router.get("/supported")
 @provide_session
@@ -331,7 +315,7 @@ async def search_supported_assets(
 async def get_asset_detail(
     asset_type: AssetType, code: str, kind: CrawlKind, request: Request
 ) -> list[MarketRowSchema]:
-    """Decision-support detail (foreign trade / ratios / events) for one asset.
+    """Stored ``kind`` rows for one asset (today: its price-board line).
 
     A straight pass-through: the data plane already normalises the DuckDB cells
     into JSON-safe values, so there is nothing left to project here.

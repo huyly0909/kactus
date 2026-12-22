@@ -4,7 +4,8 @@
  * to strings in JSON to avoid JS precision loss. */
 
 export type AssetType = 'STOCK' | 'GOLD' | 'COIN';
-export type CrawlKind = 'quotes' | 'news' | 'foreign_trade' | 'ratios' | 'events' | 'ohlcv';
+/** Crawl kinds the backend still produces (DNSE: quotes + candles; gold: quotes). */
+export type CrawlKind = 'quotes' | 'ohlcv';
 
 export interface Portfolio {
   id: string;
@@ -48,15 +49,6 @@ export interface MarketQuote {
   volume?: string | null;
   source?: string | null;
   crawled_at?: string | null;
-}
-
-export interface MarketNews {
-  symbol: string;
-  news_id?: string | null;
-  title?: string | null;
-  published_at?: string | null;
-  url?: string | null;
-  source?: string | null;
 }
 
 export interface CrawlTriggerResult {

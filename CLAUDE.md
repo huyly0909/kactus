@@ -21,8 +21,8 @@ business logic, or scheduler knowledge into core.
 |------|---------|-----------|---------|------|
 | `backend/libs/core/kactus-common` | `kactus-common` | `kactus_common` | Shared infrastructure (DB, schemas, auth, events) | - |
 | `backend/libs/domain/kactus-gold` | `kactus-gold` | `kactus_gold` | Gold domain (availability schedule, sync contract, read schemas) | - |
-| `backend/libs/domain/kactus-stock-vn` | `kactus-stock-vn` | `kactus_stock_vn` | VN stock domain (report/interval enums, read schemas) | - |
-| `backend/libs/kactus-data` | `kactus-data` | `kactus_data` | Data ETL (gold, stock, finance scraping) | - |
+| `backend/libs/domain/kactus-stock-vn` | `kactus-stock-vn` | `kactus_stock_vn` | VN stock domain (interval enums, read schemas, DNSE OpenAPI client) | - |
+| `backend/libs/kactus-data` | `kactus-data` | `kactus_data` | Data ETL (gold scraping, DNSE stock crawl) | - |
 | `backend/libs/kactus-notification` | `kactus-notification` | `kactus_notification` | Notification domain (channels, templates, delivery) | - |
 | `backend/services/kactus-fin` | `kactus-fin` | `kactus_fin` | Main API server — **control plane** (FastAPI) | 17600 |
 | `backend/services/kactus-fin-gateway` | `kactus-fin-gateway` | `kactus_fin_gateway` | Public API gateway (FastAPI) | 17601 |
@@ -98,7 +98,7 @@ so an expired holder cannot delete the next holder's lock.
 ### Data plane / control plane split (✅ implemented)
 
 `services/kactus-data-plane` (port 17602) owns the **DuckDB write handle**, the
-`AssetProvider` registry, vnstock auth and the crawl `AsyncIOScheduler`.
+`AssetProvider` registry, the DNSE client and the crawl `AsyncIOScheduler`.
 `kactus-fin` owns users, portfolios, authorization and the browser-facing API,
 and reaches market data over HTTP through `kactus_fin/data_client.py`.
 
@@ -131,9 +131,9 @@ Rules that hold the split together:
 
 ### Portfolio feature (✅ implemented)
 
-Multi-asset watchlist (STOCK/GOLD; COIN deferred) + scheduled vnstock/mihong crawl + in-app SSE broadcast. Docs: [docs/04-portfolio-feature.md](docs/04-portfolio-feature.md) (see §16 As-built). ETL/cron/`AssetProvider` registry in `kactus-data`; API/SSE/scheduler wiring + admin in `kactus-fin` (`kactus_fin/portfolio/`); models + service + SSE broker + events in `kactus-common` (`kactus_common/portfolio/`, `kactus_common/sse/`); UI in `frontend/packages/bloom-app` (`modules/portfolio/`). Portfolios are **user-owned** (ownership in service, not Casbin `@permission`). SSE fan-out goes through the **Redis broker** (`coordination_backend=redis`) and the scheduler now lives in `kactus-data-plane`, so **`kactus-fin` is multi-worker again** (4 in prod, 2 in stag); the single-worker constraint moved with the scheduler (cờ `enable_portfolio_scheduler` is now the data plane's). vnstock key via `vnai.setup_api_key()` reading `KACTUS_VNSTOCK_API_KEY` (no `validation_alias`). **Gold quotes need no credential**: `SjcGoldSource` (sjc.com.vn, authoritative SJC reference, Cloudflare → `curl_cffi impersonate=chrome`) is tried first and `MihongGoldSource` (api.mihong.vn, `last=` trailing window) is the fallback — `KACTUS_MIHONG_XSRF_TOKEN` is legacy/unused. World gold (`XAU`) comes from `YahooGoldSource` (`GC=F` — `XAUUSD=X` is delisted; explicit `period1`/`period2` + `interval=1d`, since `range=max` degrades to monthly). `gold_price_board` therefore mixes units and every row carries an explicit **`unit`** (`VND/luong` vs `USD/oz`) — never assume VND. The board is keyed **`(code, source)`**, like `gold_price_history`: SJC and mihong both quote `999` (bar issuer vs dealer) and coexist as separate rows instead of the last writer silently owning `code`. The one place that must collapse to a single quote per code is a portfolio holding — that rule lives in `GoldAssetProvider.read()` (freshest wins, ties by `BOARD_SOURCE_PRIORITY`), never in the write path. Changing a DuckDB PK needs `manage.py data schema recreate <table>` (drops rows); `schema check` now reports PK drift. `DOJI`/`PNJ` stay in the catalog flagged `enabled: false` + tag `disabled` (no free feed wired). Source research + one-off history backfill scripts live in `labenry-lab/gold/`. Blocking calls wrapped in `asyncio.to_thread`; DuckDB writes use `conn.register(df)`.
+Multi-asset watchlist (STOCK/GOLD; COIN deferred) + scheduled DNSE/SJC/mihong crawl + in-app SSE broadcast. Docs: [docs/04-portfolio-feature.md](docs/04-portfolio-feature.md) (see §16 As-built). ETL/cron/`AssetProvider` registry in `kactus-data`; API/SSE/scheduler wiring + admin in `kactus-fin` (`kactus_fin/portfolio/`); models + service + SSE broker + events in `kactus-common` (`kactus_common/portfolio/`, `kactus_common/sse/`); UI in `frontend/packages/bloom-app` (`modules/portfolio/`). Portfolios are **user-owned** (ownership in service, not Casbin `@permission`). SSE fan-out goes through the **Redis broker** (`coordination_backend=redis`) and the scheduler now lives in `kactus-data-plane`, so **`kactus-fin` is multi-worker again** (4 in prod, 2 in stag); the single-worker constraint moved with the scheduler (cờ `enable_portfolio_scheduler` is now the data plane's). Stocks come from **DNSE OpenAPI V2** (see the next section); the key pair is `KACTUS_DNSE_API_KEY` / `KACTUS_DNSE_API_SECRET`. **Gold quotes need no credential**: `SjcGoldSource` (sjc.com.vn, authoritative SJC reference, Cloudflare → `curl_cffi impersonate=chrome`) is tried first and `MihongGoldSource` (api.mihong.vn, `last=` trailing window) is the fallback — `KACTUS_MIHONG_XSRF_TOKEN` is legacy/unused. World gold (`XAU`) comes from `YahooGoldSource` (`GC=F` — `XAUUSD=X` is delisted; explicit `period1`/`period2` + `interval=1d`, since `range=max` degrades to monthly). `gold_price_board` therefore mixes units and every row carries an explicit **`unit`** (`VND/luong` vs `USD/oz`) — never assume VND. The board is keyed **`(code, source)`**, like `gold_price_history`: SJC and mihong both quote `999` (bar issuer vs dealer) and coexist as separate rows instead of the last writer silently owning `code`. The one place that must collapse to a single quote per code is a portfolio holding — that rule lives in `GoldAssetProvider.read()` (freshest wins, ties by `BOARD_SOURCE_PRIORITY`), never in the write path. Changing a DuckDB PK needs `manage.py data schema recreate <table>` (drops rows); `schema check` now reports PK drift. `DOJI`/`PNJ` stay in the catalog flagged `enabled: false` + tag `disabled` (no free feed wired). Source research + one-off history backfill scripts live in `labenry-lab/gold/`. Blocking calls wrapped in `asyncio.to_thread`; DuckDB writes use `conn.register(df)`.
 
-### Crawl queue & vnstock pacing (✅ implemented)
+### Crawl queue & the DNSE stock source (✅ implemented)
 
 **Every crawl is a `SyncJob`** — cron fire, admin run-now, portfolio refresh and
 `POST /internal/crawl` all *enqueue* into the shared Postgres `sync_jobs` table
@@ -145,35 +145,47 @@ what + `trigger` + optional `portfolio_id`, `created_by` = who via AuditMixin),
 claim = RUNNING (`started_at`), finish = SUCCESS/FAILED with the full reason.
 Job naming lives in **`kactus_common/portfolio/crawl_queue.py`** (core, because
 both planes enqueue): `{asset}_{kind}` — `stock_quotes`, `gold_quotes`,
-`stock_news`, `stock_ratios`, `stock_events`, `stock_ohlcv`, plus
-`catalog_sync`. That prefix is what the queue UI's family filter (`gold\_%` /
+`stock_ohlcv`, plus `catalog_sync`. (`stock_news`/`stock_ratios`/
+`stock_events` were retired with vnstock: old rows may still hold those
+types, and no handler is registered for them.) That prefix is what the queue UI's family filter (`gold\_%` /
 `stock\_%`) matches; the exact `job_type` is the `job` filter behind the
 Scheduler → Jobs "queue" chips. Dedup is the queue's active-unique `dedup_key`
 (`crawl:{asset}:{kind}`), which replaced `CrawlRun.has_inflight`. Handlers live
 in `kactus_data/jobs/crawl_handlers.py`; a job enqueued with `codes=None`
 resolves the **live** watchlist union at run time, not a snapshot.
 
-**`SystemExit` must never leave a worker thread.** vnai signals a rate limit
-with `sys.exit()`, and `SystemExit` is a `BaseException` that sails past every
-`except Exception` — it once killed the data plane's event loop (container up,
-serving nothing). Containment is three layers: the paced per-symbol loops raise
-`RateLimitedError` (carrying the partial DataFrame → the provider stores it
-before re-raising with `rows_stored`), `guarded_to_thread` converts any stray
-`SystemExit` to `RuntimeError`, and the dispatcher's `except Exception` fails
-just that job. A rate-limited crawl is therefore **FAILED with the full reason**
-(`… after 12/67 codes — stored N partial rows`) and the partial data is kept.
+**Stocks = DNSE OpenAPI V2 only** (`kactus_stock_vn.dnse.DnseClient`, HMAC-signed,
+sync `httpx`; docs in [docs/dnse/](docs/dnse/)). vnstock/vnai are **gone** from the
+dependency tree. `kactus_data/sources/stock/dnse.py::DnseStockSource` maps four
+endpoints onto three tables: `secdef` + `trades/latest` → `stock_price_board`,
+`price/ohlc` (1D + 1W, 3-year re-pull so adjusted history stays consistent) →
+`stock_ohlcv`, `market/instruments` (ST + EF on HOSE/HNX/UPCOM) → the
+`SupportedAsset` catalog **and** `stock_listing`. Units are normalised once, on
+the way in: **every DNSE price is thousands of VND → ×1000**;
+`totalVolumeTraded` is in lots → ×`TRADE_VOLUME_LOT` (10, *unverified* — check
+against a live board); candle `t` is UTC unix → native `time` = the Vietnam
+calendar day for 1D/1W (DNSE stamps them at `00:00Z` or `02:00Z`), `event_dt`
+derived from it. News, finance, ratios, events, company profile, daily snapshot
+and foreign trade are **not** produced any more; their DuckDB tables stay in old
+files, unread. A missing key is not a boot failure: the data plane still serves
+gold and every read, and each stock job FAILS with "not configured"
+(`/internal/scheduler/status` → `dnse_configured`). Quotas are per key ×
+endpoint (secdef/instruments 1k/h, OHLC 50k/h, trades 10k/h); 429 and 403
+"Quota exceeded" both map to `DnseRateLimitError`. ⚠️ Showing DNSE data to
+other users needs DNSE's written consent (LightSpeed terms).
 
-**Pacing is tier-derived, so upgrading the account widens throughput with no
-code change.** `init_vnstock_auth()` logs the tier + budget at startup
-(`vnstock tier=free budget=60 req/min, 3600 req/h (source=detected)`).
-Detection uses **`vnai.get_user_tier()`** — *not* `vnai.get_tier_info()`, which
-imports a nonexistent module in the installed vnai and is why the tier used to
-read "unknown". Budget priority: `KACTUS_VNSTOCK_RPM_OVERRIDE` → detected
-`limits.per_minute` → static tier table (guest 20, free/community 60, bronze
-180, silver 300, golden 500, diamond 600) → authed/guest default.
-`vnstock_min_interval()` = `60 / (rpm × 0.8)` paces every per-code loop. Paid
-tiers are only *detected* with the sponsor-licensed `vnii` package — without it,
-pin the override.
+**`SystemExit` must never leave a worker thread.** vnai (vnstock's guard) used
+to signal a rate limit with `sys.exit()`, and `SystemExit` is a `BaseException`
+that sails past every `except Exception` — it once killed the data plane's event
+loop (container up, serving nothing). The containment stays as cheap defence:
+the per-symbol loop raises `RateLimitedError` on a DNSE 429/quota (carrying the
+partial DataFrame → the provider stores it before re-raising with
+`rows_stored`), `guarded_to_thread` converts any stray `SystemExit` to
+`RuntimeError`, and the dispatcher's `except Exception` fails just that job. A
+rate-limited crawl is therefore **FAILED with the full reason**
+(`DNSE rate limit / daily quota after 12/67 codes — stored N partial rows`) and
+the partial data is kept. One symbol failing for any other DNSE reason (404,
+5xx) is logged and skipped; an auth error stops the crawl.
 
 ### OLAP money columns & schema drift
 
@@ -202,7 +214,7 @@ Actionable notifications, in `kactus_fin/action/`. `NotificationEvent.url` alrea
 
 ### Market feature (✅ implemented)
 
-Read-only REST over the **OLAP (DuckDB)** tables the kactus-data ETL writes — no new ETL, no new tables. Lives in `kactus_fin/market/` (`api`/`app` only — the shared `const`/`schema` contracts live in the domain libs `kactus_gold`/`kactus_stock_vn` so both planes import one definition, and `service.py` sits in `kactus_data/market/`; the generic OLAP read cap `MAX_LIMIT` is in `kactus_common.database.duckdb.consts`), registered as `KactusApp(name="market", session_routes=[router])` — session auth, no Casbin/ownership (market data is reference data). Endpoints: `GET /api/market/gold`, `/stocks` (search), `/stocks/quotes`, `/stocks/{symbol}`, `/stocks/{symbol}/ohlcv`, `/stocks/{symbol}/news`, `/stocks/{symbol}/finance`. After the data-plane split, `kactus_fin/market/api.py` is a thin forwarder: each endpoint awaits the matching `data_client` call. `MarketService` and the one process-wide `DuckDBStorage` now live in `kactus-data-plane` (`DataRuntime.storage`) — never construct a second handle on the same file, in any process. Blocking DuckDB calls are wrapped in `asyncio.to_thread`; caller values are bound as **positional params** (`DuckDBStorage.query(sql, params)`), never interpolated; limits are capped (`MAX_LIMIT=2000`); a table the ETL has not created yet reads as `[]`, not a 500. UI in `frontend/packages/bloom-app` (`modules/market/`: gold board, stock list + detail with recharts price history + news, finance pivot). Market pages are **poll-on-navigate** (no SSE — that is portfolio-only).
+Read-only REST over the **OLAP (DuckDB)** tables the kactus-data ETL writes — no new ETL, no new tables. Lives in `kactus_fin/market/` (`api`/`app` only — the shared `const`/`schema` contracts live in the domain libs `kactus_gold`/`kactus_stock_vn` so both planes import one definition, and `service.py` sits in `kactus_data/market/`; the generic OLAP read cap `MAX_LIMIT` is in `kactus_common.database.duckdb.consts`), registered as `KactusApp(name="market", session_routes=[router])` — session auth, no Casbin/ownership (market data is reference data). Endpoints: `GET /api/market/gold`, `/gold/schedule`, `/stocks` (search), `/stocks/quotes`, `/stocks/{symbol}`, `/stocks/{symbol}/ohlcv` — price and chart only; news/finance were removed with vnstock (a new news source is still to be chosen). After the data-plane split, `kactus_fin/market/api.py` is a thin forwarder: each endpoint awaits the matching `data_client` call. `MarketService` and the one process-wide `DuckDBStorage` now live in `kactus-data-plane` (`DataRuntime.storage`) — never construct a second handle on the same file, in any process. Blocking DuckDB calls are wrapped in `asyncio.to_thread`; caller values are bound as **positional params** (`DuckDBStorage.query(sql, params)`), never interpolated; limits are capped (`MAX_LIMIT=2000`); a table the ETL has not created yet reads as `[]`, not a 500. UI in `frontend/packages/bloom-app` (`modules/market/`: gold board, stock list + detail = quote card + recharts price history, 1D/1W). Market pages are **poll-on-navigate** (no SSE — that is portfolio-only).
 
 ## Tech Stack
 

@@ -76,7 +76,6 @@
     "market": "Market",
     "gold": "Gold Prices",
     "stock": "Stock Market",
-    "finance": "Finance",
     "portfolios": "Portfolios",
     "notifications": "Notifications",
     "scheduler": "Scheduler",
@@ -102,7 +101,8 @@
     "jobs": {
       "running": "Scheduler running",
       "stopped": "Scheduler stopped",
-      "tier": "vnstock: {{tier}}",
+      "dnse_configured": "DNSE key configured",
+      "dnse_missing": "DNSE key missing — stock crawls fail",
       "scheduled": "Scheduled",
       "paused": "Paused",
       "col_job": "Job",
@@ -257,7 +257,6 @@
     "refresh_in_progress": "A refresh is already in progress",
     "data_refreshed": "{{kind}} data was just updated",
     "quotes": "Quotes",
-    "news": "News",
     "empty": "No instruments in this portfolio yet",
     "search_asset": "Search a code (e.g. FPT, VCB)",
     "item_added": "Added to portfolio",
@@ -454,9 +453,6 @@
         "gold_backfill": "Gold backfill",
         "gold_sync": "Gold sync",
         "stock_quotes": "Stock quotes",
-        "stock_news": "Stock news",
-        "stock_ratios": "Stock ratios",
-        "stock_events": "Stock events",
         "stock_ohlcv": "Stock OHLCV",
         "gold_quotes": "Gold quotes",
         "catalog_sync": "Catalog sync"
@@ -476,37 +472,13 @@
       "ceiling": "Ceiling",
       "floor": "Floor",
       "quote": "Quote",
-      "profile": "Profile",
-      "market_cap": "Market cap",
-      "shares": "Shares outstanding",
       "price_history": "Price history",
       "no_history": "No price history for this interval yet",
-      "news": "News",
-      "no_news": "No news yet",
       "not_found": "No market data for this symbol"
     },
     "interval": {
       "1D": "Daily",
-      "1W": "Weekly",
-      "1M": "Monthly"
-    },
-    "finance": {
-      "title": "Finance",
-      "subtitle": "Financial statements and ratios per symbol",
-      "symbol_placeholder": "e.g. FPT",
-      "pick_symbol": "Enter a symbol to load its financial reports",
-      "empty": "No reports stored for this symbol and report type",
-      "metric": "Metric",
-      "report_type": {
-        "income_statement": "Income statement",
-        "balance_sheet": "Balance sheet",
-        "cash_flow": "Cash flow",
-        "ratio": "Ratios"
-      },
-      "period": {
-        "year": "Yearly",
-        "quarter": "Quarterly"
-      }
+      "1W": "Weekly"
     }
   },
   "errors": {

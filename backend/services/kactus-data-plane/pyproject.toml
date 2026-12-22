@@ -1,7 +1,7 @@
 [project]
 name = "kactus-data-plane"
 version = "0.1.0"
-description = "Kactus data plane — owns DuckDB, the crawl scheduler and the vnstock session"
+description = "Kactus data plane — owns DuckDB, the crawl scheduler and the DNSE client"
 requires-python = ">=3.12"
 dependencies = [
     "kactus-common",
